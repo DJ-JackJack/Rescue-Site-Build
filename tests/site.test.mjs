@@ -340,9 +340,23 @@ async function clean(p, what) {
   await ctx.close();
 }
 {
+  // on a phone: no pointer to chase, so they perch, fly to where you tap an empty spot, and a tap on a bird shoos them
+  const painted = (p, box) => p.evaluate(b => { const c = document.querySelector("canvas.birds"); if (!c) return -1; const r = devicePixelRatio, d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+    let n = 0, sx = 0, sy = 0; for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]) { const X = x / r, Y = y / r; if (!b || (X >= b[0] && X <= b[2] && Y >= b[1] && Y <= b[3])) { n++; sx += X; sy += Y; } }
+    return n ? { n, x: sx / n, y: sy / n } : { n: 0 }; }, box || null);
   const { ctx, p } = await newPage(browser, { birds: true });
-  await p.goto(B); await wait(p, 600);
-  ok((await p.locator("canvas.birds").count()) === 0 && !(await p.locator("[data-birds-opt]").isVisible()), "phones and tablets get no birds, and no button for them");
+  await p.goto(B); await wait(p, 1200);
+  ok((await p.locator("canvas.birds").count()) === 1 && await p.locator("[data-birds-opt]").isVisible() && (await painted(p)).n > 200, "on a phone the birds are there too, perched, with Hide the birds in the footer");
+  // an empty spot: on the page's main heading, which doesn't move as the lists load in below it
+  await p.goto(B + "privacy/"); await wait(p, 1200);
+  const spot = await p.evaluate(() => { const r = document.querySelector("main h1").getBoundingClientRect(); return [r.left + 30, r.top + r.height / 2]; });
+  await p.touchscreen.tap(spot[0], spot[1]); await wait(p, 1600);
+  const near = await painted(p, [spot[0] - 60, spot[1] - 110, spot[0] + 120, spot[1] + 20]);
+  ok(near.n > 200, "tapping an empty spot calls them: they fly over and land just above the tap");
+  const first = await painted(p, [spot[0] - 15, spot[1] - 70, spot[0] + 45, spot[1] - 15]);   // the first bird lands just above and right of the tap
+  await p.touchscreen.tap(first.x, first.y); await wait(p, 3000);
+  ok((await painted(p)).n === 0 && /flew off/.test(await p.locator(".birdtoast").innerText()), "tapping a bird sends them off until the page is refreshed");
+  ok(!p.errs.length && !(await overflow(p)), "birds on a phone: no errors, and the page doesn't get wider" + errors(p));
   await ctx.close();
 }
 {

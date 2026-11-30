@@ -83,10 +83,10 @@ The games on the Animal Guardian Alliance page (`site/assets/games.js`): Go on G
 
 ## The birds
 
-`site/assets/birds.js`, on every page built from `site/layout.html` (not the edit page): two cockatiels drawn on a see-through canvas (`canvas.birds`, `pointer-events: none`) that chase the pointer, colored like the twins (a cinnamon and a pearl). Only where the pointer is fine and can hover (`(hover: hover) and (pointer: fine)`), so phones and tablets get nothing.
+`site/assets/birds.js`, on every page built from `site/layout.html` (not the edit page): two cockatiels drawn on a see-through canvas (`canvas.birds`, `pointer-events: none`) that chase the pointer, colored like the twins (a cinnamon and a pearl). Where the pointer is fine and can hover (`(hover: hover) and (pointer: fine)`) they chase it. On touch screens they're smaller (26 instead of 32), perch from the start, and fly to a tap on anything that isn't clickable (a touch that moves more than 12 pixels or lasts over half a second is a scroll or a long press, not a tap).
 
-- The real pointer is never changed or hidden. A landed bird waits while the pointer moves slowly near it; right on a bird the pointer becomes a hand, and that click (only that one) sends both off the top of the screen until the page is refreshed. Nothing is stored for that.
-- While the pointer rests (6 seconds) they perch, and every 8 to 16 seconds fly to a new perch: the top of a `.box`, `.formcard`, `.gcardl`, `.goal`, supporter or wishlist card, or the bottom of the screen.
+- The real pointer is never changed or hidden. A landed bird waits while the pointer moves slowly near it; right on a bird the pointer becomes a hand, and that click (or a tap on a bird on a touch screen) sends both off the top of the screen until the page is refreshed. A click or tap on something clickable under a bird always goes to it instead. Nothing is stored for that.
+- While the pointer rests (6 seconds) they perch, and every 8 to 16 seconds fly to a new perch: the top of a `.box`, `.formcard`, `.gcardl`, `.goal`, supporter or wishlist card, or the bottom of the screen (above a phone's home bar). Perched on a card, they ride along with it as the page scrolls.
 - Off when the device asks for reduced motion. The footer's **Hide the birds** (`[data-birds-opt]`) turns them off or on, kept in `localStorage` (`tt-birds`: `off` or `on`), as the Privacy page says.
 - They pause while a `dialog` is open (the games, an animal's journey) and while the tab is hidden, and only redraw when something moved.
 - Wording: `js.birds.hide`, `js.birds.show`, `js.birds.gone` (the build reads `birds.js` for its phrases, like `site.js` and `games.js`).
