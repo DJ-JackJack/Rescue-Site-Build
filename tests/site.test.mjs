@@ -305,7 +305,7 @@ async function clean(p, what) {
   const { ctx, p } = await newPage(browser, { phone: false, birds: true });
   await p.goto(B); await wait(p, 600);
   const opt = p.locator("[data-birds-opt] button");
-  ok((await p.locator("canvas.birds").count()) === 1 && await opt.isVisible() && (await opt.innerText()) === "Hide the birds", "on a computer the birds are on, with Hide the birds in the footer");
+  ok((await p.locator("canvas.birds").count()) === 1 && await opt.isVisible() && (await opt.innerText()) === "Hide the animals", "on a computer the birds are on, with Hide the birds in the footer");
   for (let i = 0; i <= 20; i++) { await p.mouse.move(300 + i * 12, 200 + i * 6); await wait(p, 16); }
   await wait(p, 1500);
   ok(await painted(p) > 300, "they fly after the pointer and land beside it");
@@ -332,9 +332,9 @@ async function clean(p, what) {
   await wait(p, 1200);
   ok(await painted(p) > 300, "after a refresh they're back");
   await opt.click(); await wait(p, 300);
-  ok(await painted(p) === 0 && (await opt.innerText()) === "Show the birds" && (await p.evaluate(() => localStorage.getItem("tt-birds"))) === "off", "Hide the birds hides them, and the choice is kept on this device");
+  ok(await painted(p) === 0 && (await opt.innerText()) === "Show the animals" && (await p.evaluate(() => localStorage.getItem("tt-birds"))) === "off", "Hide the animals hides them, and the choice is kept on this device");
   await p.reload(); await wait(p, 600); await p.mouse.move(400, 300); await wait(p, 600);
-  ok(await painted(p) === 0 && (await opt.innerText()) === "Show the birds", "still hidden after a refresh");
+  ok(await painted(p) === 0 && (await opt.innerText()) === "Show the animals", "still hidden after a refresh");
   await opt.click(); await p.mouse.move(420, 320); await wait(p, 1500);
   ok(await painted(p) > 300, "Show the birds brings them back");
   ok(!p.errs.length && !(await overflow(p)), "birds: no errors, and the page doesn't get wider" + errors(p));
@@ -356,7 +356,7 @@ async function clean(p, what) {
 {
   const { ctx, p } = await newPage(browser, { phone: false, birds: true, ctxOpts: { reducedMotion: "reduce" } });
   await p.goto(B); await wait(p, 600); await p.mouse.move(400, 300); await wait(p, 600);
-  ok((await p.locator("[data-birds-opt] button").innerText()) === "Show the birds" && (await p.evaluate(() => { const c = document.querySelector("canvas.birds"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; return d.some(x => x); })) === false,
+  ok((await p.locator("[data-birds-opt] button").innerText()) === "Show the animals" && (await p.evaluate(() => { const c = document.querySelector("canvas.birds"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; return d.some(x => x); })) === false,
     "a device that asks for less motion starts with them hidden, and can show them");
   await ctx.close();
 }
@@ -384,6 +384,44 @@ async function clean(p, what) {
   const { ctx, p } = await newPage(browser, { phone: false, birds: true });
   await p.goto(B + "edit/"); await wait(p, 500);
   ok((await p.locator("canvas.birds").count()) === 0, "the edit page has no birds");
+  await ctx.close();
+}
+
+// ---------- the dogs on the cards ----------
+{
+  const dogPaint = (p, box) => p.evaluate(b => { const c = document.querySelector("canvas.dogs"); if (!c) return -1; const r = devicePixelRatio, d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0;
+    for (let y = 0; y < c.height; y += 2) for (let x = 0; x < c.width; x += 2) if (d[(y * c.width + x) * 4 + 3]) { const X = x / r, Y = y / r; if (!b || (X >= b[0] && X <= b[2] && Y >= b[1] && Y <= b[3])) n++; } return n; }, box || null);
+  const centre = async loc => { await loc.evaluate(el => el.scrollIntoView({ block: "center" })); await wait(p, 300); return loc.boundingBox(); };
+  const { ctx, p } = await newPage(browser, { phone: false, birds: true });
+  await p.goto(B + "animals/"); await wait(p, 900);
+  const dogCard = p.locator('.pet[data-species="dog"]').first();
+  let box = await centre(dogCard);
+  await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 3 }); await wait(p, 2200);
+  ok(await dogPaint(p, [box.x - 20, box.y - 100, box.x + box.width + 20, box.y + 10]) > 120 && (await dogCard.getAttribute("data-dog-on")) !== null, "resting on a dog's card brings a dog out onto the top of it");
+  await p.mouse.move(5, 5, { steps: 2 }); await wait(p, 3500);
+  ok(await dogPaint(p) === 0 && (await dogCard.getAttribute("data-dog-on")) === null, "moving off the card, the dog trots away");
+  const cat = p.locator('.pet[data-species="cat"]').first();
+  box = await centre(cat);
+  await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 3 }); await wait(p, 1600);
+  ok(await dogPaint(p) === 0, "a cat's card gets no dog");
+  box = await centre(dogCard);
+  await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 3 }); await wait(p, 1600);
+  await p.mouse.down(); await p.mouse.up(); await wait(p, 500);
+  ok((await p.locator("dialog#journey[open]").count()) === 1 && await dogPaint(p) === 0, "with a dog on it the card still clicks open, and the dog goes while the window is open");
+  await p.keyboard.press("Escape"); await wait(p, 300);
+  await p.locator("[data-birds-opt] button").click(); await wait(p, 300);
+  box = await centre(dogCard);
+  await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 3 }); await wait(p, 1800);
+  ok(await dogPaint(p) === 0 && (await p.locator("[data-birds-opt] button").innerText()) === "Show the animals", "Hide the animals keeps the dogs away too");
+  ok(!p.errs.length && !(await pwned(p)), "dogs: no errors" + errors(p));
+  await ctx.close();
+}
+{
+  const { ctx, p } = await newPage(browser, { birds: true });
+  await p.goto(B + "animals/"); await wait(p, 900);
+  await p.locator('.pet[data-species="dog"]').first().evaluate(el => el.scrollIntoView({ block: "center" })); await wait(p, 2500);
+  const n = await p.evaluate(() => { const c = document.querySelector("canvas.dogs"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 3; i < d.length; i += 8) if (d[i]) k++; return k; });
+  ok(n > 50 && !(await overflow(p)) && !p.errs.length, "on a phone, a dog hops onto a dog card as it comes into view" + errors(p));
   await ctx.close();
 }
 

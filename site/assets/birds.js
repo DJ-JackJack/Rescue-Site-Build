@@ -10,8 +10,11 @@
    - When the pointer rests they stay perched, and every so often fly to a new perch (the top of a card, or the bottom
      of the screen). Perched on a card, they ride along with it as the page scrolls. Over links and buttons the first
      bird chirps and hops.
-   - Off for anyone whose device asks for less motion, and the footer's "Hide the birds" turns them off on any device;
-     that choice is kept in this browser (localStorage "tt-birds"), as the Privacy page says. Nothing is sent anywhere.
+   - Off for anyone whose device asks for less motion, and the footer's "Hide the animals" turns them (and the dogs on
+     the cards, dogs.js) off on any device; that choice is kept in this browser (localStorage "tt-birds"), as the
+     Privacy page says, and the dogs are told ("tt-animals"). Nothing is sent anywhere.
+   - When a dog hops onto a card (dogs.js says so with "tt-dog"), birds perched on that card move to another perch,
+     and they don't pick a card with a dog on it (data-dog-on).
    - From page to page they carry on from the same spot on the screen (kept for this tab only, in sessionStorage
      "tt-birds-spot"). After they've been shooed, the next page has them fly back in from the top instead.
    - Paused while a game or other pop-up window is open, and while the tab isn't showing.
@@ -209,7 +212,7 @@ const clearAbove = (left, right, y, s) => [0.3, 0.75].every(up => [0.15, 0.5, 0.
 function perchesNow(s) {
   const out = [], roomy = s * 5.2, top = headerBottom() + s * 1.2;
   for (const el of document.querySelectorAll("main *, footer h2, footer .brand")) {
-    if (/^(SCRIPT|STYLE|BR|SOURCE|OPTION)$/.test(el.tagName) || el.closest("dialog, [hidden]")) continue;
+    if (/^(SCRIPT|STYLE|BR|SOURCE|OPTION)$/.test(el.tagName) || el.closest("dialog, [hidden], [data-dog-on]")) continue;
     const r = el.getBoundingClientRect();
     if (r.top < top || r.top > H - s * 2 || r.width < roomy || r.height < s * 0.6 || r.left < -1 || r.right > W + 1 || tilted(el)) continue;
     if (/^H[1-3]$/.test(el.tagName)) {                            // a heading: stand on its first line of letters
@@ -340,8 +343,8 @@ function frame(tm) {
 }
 function start() { if (on && !gone && !running && !document.hidden) { running = true; last = now(); requestAnimationFrame(frame); } }
 
-// ---------- the footer's "Hide the birds" ----------
-function label() { if (toggle) toggle.textContent = on ? t("js.birds.hide", "Hide the birds") : t("js.birds.show", "Show the birds"); }
+// ---------- the footer's "Hide the animals" (the birds and the dogs) ----------
+function label() { if (toggle) toggle.textContent = on ? t("js.animals.hide", "Hide the animals") : t("js.animals.show", "Show the animals"); }
 if (opt && toggle) {
   opt.hidden = false; label();
   toggle.addEventListener("click", () => {
@@ -349,6 +352,7 @@ if (opt && toggle) {
     try { localStorage.setItem(KEY, on ? "on" : "off"); } catch {}
     if (on && gone) { gone = false; birds.forEach(b => { b.y = -60; b.vx = b.vy = 0; }); }   // turning them back on calls them back
     label(); start();
+    dispatchEvent(new CustomEvent("tt-animals", { detail: { on } }));   // the dogs on the cards follow the same switch
   });
 }
 resize(); addEventListener("resize", resize);
@@ -381,6 +385,11 @@ if (back && back.away) {
   if (!fine && !back.ground) Object.assign(roam, { mode: "rest", perch: { fixed: true, x: birds[0].x, y: birds[0].y }, until: now() + rand(800, 1600) });
 }
 
+// a dog has hopped onto a card: birds perched on that card move to another perch
+addEventListener("tt-dog", e => {
+  const card = e.detail && e.detail.card, el = roam.mode === "rest" && roam.perch && roam.perch.el;
+  if (card && el && (el === card || card.contains(el) || el.contains(card))) roam.until = 0;
+});
 document.addEventListener("visibilitychange", start);
 start();
 })();
