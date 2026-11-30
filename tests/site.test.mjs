@@ -309,6 +309,12 @@ async function clean(p, what) {
   for (let i = 0; i <= 20; i++) { await p.mouse.move(300 + i * 12, 200 + i * 6); await wait(p, 16); }
   await wait(p, 1500);
   ok(await painted(p) > 300, "they fly after the pointer and land beside it");
+  const spotOf = () => p.evaluate(() => { const c = document.querySelector("canvas.birds"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let sx = 0, sy = 0, n = 0;
+    for (let y = 0; y < c.height; y += 2) for (let x = 0; x < c.width; x += 2) if (d[(y * c.width + x) * 4 + 3]) { sx += x; sy += y; n++; } return n ? [sx / n, sy / n] : null; });
+  const here = await spotOf();
+  await p.goto(B + "privacy/"); await wait(p, 500);
+  const there = await spotOf();
+  ok(here && there && Math.hypot(here[0] - there[0], here[1] - there[1]) < 12, "on the next page they're in the same spot, beside the pointer");
   // the first bird's middle, from the drawing: right of the pointer's last spot
   const target = await p.evaluate(() => { const c = document.querySelector("canvas.birds"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let sx = 0, sy = 0, n = 0;
     for (let y = 0; y < c.height; y++) for (let x = 560; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]) { sx += x; sy += y; n++; } return n ? [sx / n, sy / n] : null; });
@@ -319,6 +325,8 @@ async function clean(p, what) {
   await p.mouse.down(); await p.mouse.up(); await wait(p, 3000);
   ok(await painted(p) === 0 && /flew off.*refresh/.test(await p.locator(".birdtoast").innerText()), "clicking it sends them off until the page is refreshed, and says so");
   ok((await p.evaluate(() => localStorage.getItem("tt-birds"))) === null, "shooing them isn't remembered");
+  await p.goto(B); await wait(p, 2500);
+  ok(await painted(p) > 300, "on the next page they fly back in, without the mouse moving");
   await p.reload(); await wait(p, 600);
   for (let i = 0; i <= 10; i++) { await p.mouse.move(300 + i * 15, 300); await wait(p, 16); }
   await wait(p, 1200);

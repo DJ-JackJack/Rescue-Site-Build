@@ -12,6 +12,8 @@
      bird chirps and hops.
    - Off for anyone whose device asks for less motion, and the footer's "Hide the birds" turns them off on any device;
      that choice is kept in this browser (localStorage "tt-birds"), as the Privacy page says. Nothing is sent anywhere.
+   - From page to page they carry on from the same spot on the screen (kept for this tab only, in sessionStorage
+     "tt-birds-spot"). After they've been shooed, the next page has them fly back in from the top instead.
    - Paused while a game or other pop-up window is open, and while the tab isn't showing.
    Its words are t() phrases (keys starting js.birds.), editable on the edit page like the site's other phrases. */
 (() => {
@@ -21,7 +23,7 @@ const S = window.SITE || {};
 const PHRASES = { ...(S.t || {}) };
 const t = (key, text) => PHRASES[key] || text;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const KEY = "tt-birds";
+const KEY = "tt-birds", SPOT = "tt-birds-spot";
 let pref = null;
 try { pref = localStorage.getItem(KEY); } catch {}
 let on = pref ? pref === "on" : !reduce;
@@ -268,8 +270,7 @@ function frame(tm) {
   else if (hold) { tx = holdAt.ax; ty = holdAt.ay; }
   else if (!idle && ptr.touch) { tx = clampX(ptr.x + s * 0.6); ty = Math.max(s, ptr.y - s * 1.5); }
   else if (!idle) { tx = clampX(ptr.x + s * 0.95); ty = Math.min(ground, ptr.y + s * 1.05); }
-  else if (ptr.seen || !fine) { const r = roamTarget(a, s, tm, dt); tx = r.x; ty = r.y; resting = r.perched; }
-  else { tx = clampX(a.x); ty = ground; resting = true; }
+  else { const r = roamTarget(a, s, tm, dt); tx = r.x; ty = r.y; resting = r.perched; }
   // perched on a card, they ride along with it as the page scrolls instead of flying to keep up
   const riding = resting && roam.mode === "rest" && roam.perch && roam.perch.el;
   if (riding && a.landed && Math.hypot(tx - a.x, ty - a.y) < s * 0.8) { a.x = tx; a.y = ty; a.vx = a.vy = 0; }
@@ -279,6 +280,12 @@ function frame(tm) {
   const behind = (a.faceS < 0 ? -1 : 1) * s * 2.2;
   let bx = clampX(a.x - behind), by = (a.landed || resting) ? a.y : a.y + s * 0.15;
   if (shoo) { bx = shoo.bx; by = -s * 4; } else if (hold) { bx = holdAt.bx; by = holdAt.by; }
+  // already settled beside the first while it rests: it keeps its place there (and rides along with it), rather than
+  // shuffling round to the other side whenever the first one turns
+  if (!shoo && !hold && resting && b.landed && (b.rest || Math.hypot(b.x - a.x, b.y - a.y) < s * 3.2)) {
+    if (!b.rest) b.rest = { dx: b.x - a.x, dy: b.y - a.y };
+    bx = a.x + b.rest.dx; by = a.y + b.rest.dy;
+  } else b.rest = null;
   if (riding && b.landed && Math.hypot(bx - b.x, by - b.y) < s * 0.8) { b.x = bx; b.y = by; b.vx = b.vy = 0; }
   pull(b, bx, by, shoo ? 11 : CHASE * 0.62, dt);
   life(b, bx, by, dt, hold ? ptr.x : a.x);
@@ -305,6 +312,35 @@ if (opt && toggle) {
   });
 }
 resize(); addEventListener("resize", resize);
+
+// ---------- from page to page ----------
+// Leaving a page, where they are on the screen is kept for this tab (or that they were shooed). The next page puts them
+// back in the same spot: on a computer that's right beside the pointer, which hasn't moved. On a touch screen, unless
+// they were sitting at the bottom, they're soon off to a perch on the new page. After a shoo, they fly back in from the
+// top to a perch instead.
+addEventListener("pagehide", () => {
+  try {
+    if (!on) return;
+    const ground = H - safeBottom - SIZE * 0.45;
+    sessionStorage.setItem(SPOT, JSON.stringify(gone || shoo ? { away: true }
+      : { birds: birds.map(b => ({ fx: b.x / W, fy: b.y / H, face: b.face < 0 ? -1 : 1 })), ground: Math.abs(birds[0].y - ground) < 6 }));
+  } catch {}
+});
+let back = null;
+try { back = JSON.parse(sessionStorage.getItem(SPOT) || "null"); } catch {}
+if (back && back.away) {
+  birds.forEach((b, i) => { b.x = W / 2 + (i ? -SIZE * 1.5 : SIZE * 1.5); b.y = -SIZE * 2; });
+  Object.assign(roam, { mode: "fly", cx: birds[0].x, cy: birds[0].y, wx: birds[0].x, wy: birds[0].y, legs: 0, perch: pickPerch(SIZE) });
+} else if (back && Array.isArray(back.birds)) {
+  back.birds.forEach((r, i) => {
+    const b = birds[i];
+    if (!b || !(r.fx >= 0 && r.fx <= 1 && r.fy >= 0 && r.fy <= 1.2)) return;
+    b.x = Math.max(SIZE, Math.min(W - SIZE, r.fx * W)); b.y = Math.max(SIZE, Math.min(H - safeBottom - SIZE * 0.45, r.fy * H));
+    b.face = b.faceS = r.face;
+  });
+  if (!fine && !back.ground) Object.assign(roam, { mode: "rest", perch: { fixed: true, x: birds[0].x, y: birds[0].y }, until: now() + rand(800, 1600) });
+}
+
 document.addEventListener("visibilitychange", start);
 start();
 })();
