@@ -1,12 +1,15 @@
 /* The twins: two little cockatiels, colored like Bellamy and Tawarri in the channel photo (a cinnamon and a pearl), that
    fly after the pointer on every page of the site.
-   - Only on computers with a mouse or trackpad (a fine pointer that can hover). Phones and tablets get nothing.
+   - On a computer they chase the mouse or trackpad pointer. On a phone or tablet (no pointer to chase) they're a little
+     smaller, perch most of the time, and fly to wherever someone taps an empty spot; a scroll or a long press doesn't
+     count as a tap.
    - The real pointer never changes, and the birds are drawn on a see-through layer that clicks pass straight through.
-     The one click they take is a click on a bird itself (the pointer turns into a hand there): both birds fly off the
-     top of the screen until the page is refreshed. A landed bird waits while the pointer moves slowly near it, so it
-     can be reached.
+     The one click they take is a click (or tap) on a bird itself, where nothing clickable is underneath: both birds
+     fly off the top of the screen until the page is refreshed. On a computer the pointer turns into a hand there, and
+     a landed bird waits while the pointer moves slowly near it, so it can be reached.
    - When the pointer rests they stay perched, and every so often fly to a new perch (the top of a card, or the bottom
-     of the screen). Over links and buttons the first bird chirps and hops.
+     of the screen). Perched on a card, they ride along with it as the page scrolls. Over links and buttons the first
+     bird chirps and hops.
    - Off for anyone whose device asks for less motion, and the footer's "Hide the birds" turns them off on any device;
      that choice is kept in this browser (localStorage "tt-birds"), as the Privacy page says. Nothing is sent anywhere.
    - Paused while a game or other pop-up window is open, and while the tab isn't showing.
@@ -14,7 +17,6 @@
 (() => {
 const fine = window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches;
 const opt = document.querySelector("[data-birds-opt]"), toggle = opt && opt.querySelector("button");
-if (!fine) return;
 const S = window.SITE || {};
 const PHRASES = { ...(S.t || {}) };
 const t = (key, text) => PHRASES[key] || text;
@@ -28,7 +30,8 @@ const KINDS = [
   { body: "#A29285", wing: "#87776A", tail: "#75665A", face: "#F8D43A", crest: "#F4CE38", cheek: "#EC7326", beak: "#9A938E", eye: "#191333" },                   // cinnamon
   { body: "#D3D2CB", wing: "#55585E", tail: "#5E6166", face: "#F1E6A2", crest: "#EEE197", cheek: "#F2A36C", beak: "#A9A2A0", eye: "#191333", dots: "#ECE6CC" },  // pearl
 ];
-const SIZE = 32, CHASE = 30, CRUISE = 230, IDLE = 6000;
+const SIZE = fine ? 32 : 26, CHASE = 30, CRUISE = 230, IDLE = 6000;
+const INTERACTIVE = "a, button, input, select, textarea, label, summary, [role=button], [contenteditable]";
 const PERCHES = ".box, .formcard, .gcardl, .goal, .supporters li, .wishlist li";
 
 const cv = document.createElement("canvas");
@@ -39,9 +42,12 @@ const toast = document.createElement("p");
 toast.className = "birdtoast"; toast.setAttribute("role", "status"); toast.hidden = true;
 document.body.appendChild(toast);
 
-let W = 0, H = 0, dpr = 1;
+let W = 0, H = 0, dpr = 1, safeBottom = 0;
+const probe = document.createElement("div");   // measures the phone's home-bar gap at the bottom of the screen
+probe.style.cssText = "position:fixed;left:0;bottom:0;width:1px;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none";
+document.body.appendChild(probe);
 function resize() {
-  dpr = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  dpr = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight; safeBottom = probe.offsetHeight || 0;
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); drawn = "";
 }
 
@@ -58,9 +64,19 @@ function moved(e) {
   ptr.speed = ptr.seen && gap > 0 && gap < 200 ? ptr.speed * 0.6 + (Math.hypot(e.clientX - ptr.x, e.clientY - ptr.y) / gap) * 1000 * 0.4 : 0;
   ptr.x = e.clientX; ptr.y = e.clientY; ptr.seen = true; ptr.last = tm; ptr.touch = e.pointerType === "touch";
 }
-addEventListener("pointermove", moved, { passive: true });
-addEventListener("pointerdown", moved, { passive: true });
-addEventListener("pointerout", e => { if (!e.relatedTarget) ptr.last = now() - IDLE - 1; });   // left the window: as if resting
+const tap = { x: 0, y: 0, t: 0, id: null };
+addEventListener("pointermove", e => { if (e.pointerType !== "touch") moved(e); }, { passive: true });
+addEventListener("pointerdown", e => { if (e.pointerType === "touch") Object.assign(tap, { x: e.clientX, y: e.clientY, t: now(), id: e.pointerId }); else moved(e); }, { passive: true });
+addEventListener("pointerup", e => {
+  if (e.pointerType !== "touch" || e.pointerId !== tap.id) return;
+  if (Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 12 || now() - tap.t > 500) return;   // a scroll or a long press
+  if (e.target.closest && e.target.closest(INTERACTIVE)) return;                               // a tap meant for the page
+  if (on && !gone && !shoo && !popupOpen() && (within(birds[0], e.clientX, e.clientY, 0.95, SIZE) || within(birds[1], e.clientX, e.clientY, 0.95, SIZE * 0.94))) {
+    shooAway(); return;                                                                        // a tap on a bird
+  }
+  moved(e);                                                                                    // fly to the tap
+}, { passive: true });
+addEventListener("pointerout", e => { if (e.pointerType !== "touch" && !e.relatedTarget) ptr.last = now() - IDLE - 1; });   // left the window: as if resting
 document.addEventListener("pointerover", e => {
   const el = e.target.closest && e.target.closest("a, button, summary, label");
   if (el && el !== ptr.over) { const a = birds[0]; a.chirp = 0.7; if (a.landed) a.hop = 1; }
@@ -182,7 +198,7 @@ function perchSpot(p, s) {
     if (!p.el.isConnected || r.top < s * 2 || r.top > H - s * 2) return null;   // gone, or scrolled away
     return { x: r.left + s * 2.4 + p.fx * Math.max(0, r.width - s * 4.8), y: r.top - s * 0.42 };
   }
-  return { x: s * 2.4 + p.fx * (W - s * 4.8), y: H - s * 0.45 };
+  return { x: s * 2.4 + p.fx * (W - s * 4.8), y: H - safeBottom - s * 0.45 };
 }
 function roamTarget(a, s, tm, dt) {
   if (!roam.mode) { roam.mode = "rest"; roam.perch = { fixed: true, x: a.x, y: a.y }; roam.until = tm + rand(6000, 12000); }
@@ -211,16 +227,16 @@ const center = (bird, s) => [bird.x + bird.faceS * s * 0.12, bird.y - s * 0.12];
 const within = (bird, x, y, r, s) => { const [cx, cy] = center(bird, s); return Math.hypot(x - cx, y - cy) < s * r; };
 const popupOpen = () => !!document.querySelector("dialog[open]");
 function setCursor(hand) { if (hand !== cursorSet) { document.documentElement.style.cursor = hand ? "pointer" : ""; cursorSet = hand; } }
-addEventListener("pointerdown", e => {
-  if (!on || gone || shoo || popupOpen()) return;
-  const hit = e.pointerType === "touch"
-    ? within(birds[0], e.clientX, e.clientY, 0.9, SIZE) || within(birds[1], e.clientX, e.clientY, 0.9, SIZE * 0.94)
-    : onBird;
-  if (!hit) return;
-  e.stopPropagation(); e.preventDefault(); swallowUntil = now() + 800;
+function shooAway() {
+  swallowUntil = now() + 800;
   const dir = Math.random() < 0.5 ? -1 : 1;
   shoo = { ax: birds[0].x + dir * W * 0.3, bx: birds[1].x + dir * W * 0.3 };
   birds[0].chirp = 0.7; hold = false; onBird = false; setCursor(false);
+}
+addEventListener("pointerdown", e => {   // a mouse click on a bird (the pointer is a hand there)
+  if (e.pointerType === "touch" || !onBird || !on || gone || shoo || popupOpen()) return;
+  if (e.target.closest && e.target.closest(INTERACTIVE)) return;   // something clickable underneath gets the click
+  e.stopPropagation(); e.preventDefault(); shooAway();
 }, { capture: true });
 addEventListener("click", e => { if (now() < swallowUntil) { e.stopPropagation(); e.preventDefault(); swallowUntil = 0; } }, { capture: true });
 function say(text) { toast.textContent = text; toast.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toast.hidden = true; }, 5000); }
@@ -233,7 +249,7 @@ function frame(tm) {
   const dt = Math.min(0.033, (tm - last) / 1000); last = tm;
   if (popupOpen()) { if (drawn) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); drawn = ""; } onBird = hold = false; setCursor(false); return; }
   const s = SIZE, idle = !ptr.seen || tm - ptr.last > IDLE;
-  const clampX = x => Math.max(s, Math.min(W - s * 1.2, x)), ground = H - s * 0.45;
+  const clampX = x => Math.max(s, Math.min(W - s * 1.2, x)), ground = H - safeBottom - s * 0.45;
   const a = birds[0], b = birds[1];
   // a landed bird waits while the pointer moves slowly near it, so it can be reached
   const slow = tm - ptr.last > 120 || ptr.speed < 450;
@@ -252,14 +268,18 @@ function frame(tm) {
   else if (hold) { tx = holdAt.ax; ty = holdAt.ay; }
   else if (!idle && ptr.touch) { tx = clampX(ptr.x + s * 0.6); ty = Math.max(s, ptr.y - s * 1.5); }
   else if (!idle) { tx = clampX(ptr.x + s * 0.95); ty = Math.min(ground, ptr.y + s * 1.05); }
-  else if (ptr.seen) { const r = roamTarget(a, s, tm, dt); tx = r.x; ty = r.y; resting = r.perched; }
+  else if (ptr.seen || !fine) { const r = roamTarget(a, s, tm, dt); tx = r.x; ty = r.y; resting = r.perched; }
   else { tx = clampX(a.x); ty = ground; resting = true; }
+  // perched on a card, they ride along with it as the page scrolls instead of flying to keep up
+  const riding = resting && roam.mode === "rest" && roam.perch && roam.perch.el;
+  if (riding && a.landed && Math.hypot(tx - a.x, ty - a.y) < s * 0.8) { a.x = tx; a.y = ty; a.vx = a.vy = 0; }
   pull(a, tx, ty, shoo ? 14 : CHASE, dt);
   life(a, tx, ty, dt, lookA);
   // the second bird chases the first, and lands just behind it
   const behind = (a.faceS < 0 ? -1 : 1) * s * 2.2;
   let bx = clampX(a.x - behind), by = (a.landed || resting) ? a.y : a.y + s * 0.15;
   if (shoo) { bx = shoo.bx; by = -s * 4; } else if (hold) { bx = holdAt.bx; by = holdAt.by; }
+  if (riding && b.landed && Math.hypot(bx - b.x, by - b.y) < s * 0.8) { b.x = bx; b.y = by; b.vx = b.vy = 0; }
   pull(b, bx, by, shoo ? 11 : CHASE * 0.62, dt);
   life(b, bx, by, dt, hold ? ptr.x : a.x);
   if (shoo && a.y < -s * 2 && b.y < -s * 2) { shoo = null; gone = true; say(t("js.birds.gone", "The birds flew off. They'll be back when you refresh the page.")); }

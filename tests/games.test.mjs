@@ -91,6 +91,7 @@ async function newPage({ random } = {}) {
   const data = DATA(), log = [];
   await ctx.route(SB + "/**", fakeSupabase(data, log));
   await ctx.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
+  await ctx.addInitScript(() => { try { localStorage.setItem("tt-birds", "off"); } catch {} }); // the twins (birds.js) stay out of the games' tests
   await ctx.addInitScript(r => {
     window.__said = [];
     if (window.speechSynthesis) speechSynthesis.speak = u => window.__said.push(u.text);
