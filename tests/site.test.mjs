@@ -341,6 +341,19 @@ async function clean(p, what) {
   await ctx.close();
 }
 {
+  // while the mouse rests they perch on the page (a photo, a card or a heading), not just the bottom of the screen.
+  // Fixed "randomness" so the timing is known: 6 s until they rest, 9 s where they are, then a flight to a perch.
+  const { ctx, p } = await newPage(browser, { phone: false, birds: true, init: "Math.random = () => 0.5" });
+  await p.goto(B + "animal-guardian-alliance/"); await wait(p, 800);
+  for (let i = 0; i <= 10; i++) { await p.mouse.move(300 + i * 20, 400); await wait(p, 16); }
+  await wait(p, 19000);
+  const perch = await p.evaluate(() => document.querySelector("canvas.birds").dataset.perch);
+  const low = await p.evaluate(() => { const c = document.querySelector("canvas.birds"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let sy = 0, n = 0;
+    for (let y = 0; y < c.height; y += 2) for (let x = 0; x < c.width; x += 2) if (d[(y * c.width + x) * 4 + 3]) { sy += y; n++; } return n ? sy / n / devicePixelRatio : null; });
+  ok(["heading", "box", "photo"].includes(perch) && low !== null && low < 900 - 70, `while the mouse rests they fly to a perch on the page (${perch}), not the bottom of the screen`);
+  await ctx.close();
+}
+{
   const { ctx, p } = await newPage(browser, { phone: false, birds: true, ctxOpts: { reducedMotion: "reduce" } });
   await p.goto(B); await wait(p, 600); await p.mouse.move(400, 300); await wait(p, 600);
   ok((await p.locator("[data-birds-opt] button").innerText()) === "Show the birds" && (await p.evaluate(() => { const c = document.querySelector("canvas.birds"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; return d.some(x => x); })) === false,

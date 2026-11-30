@@ -34,7 +34,6 @@ const KINDS = [
 ];
 const SIZE = fine ? 32 : 26, CHASE = 30, CRUISE = 230, IDLE = 6000;
 const INTERACTIVE = "a, button, input, select, textarea, label, summary, [role=button], [contenteditable]";
-const PERCHES = ".box, .formcard, .gcardl, .goal, .supporters li, .wishlist li";
 
 const cv = document.createElement("canvas");
 cv.className = "birds"; cv.setAttribute("aria-hidden", "true");
@@ -189,16 +188,49 @@ function life(b, tx, ty, dt, lookAt) {
 // or the bottom of the screen), sometimes by way of a swoop
 const roam = { mode: null, cx: 0, cy: 0, wx: 0, wy: 0, legs: 0, perch: null, until: 0 };
 function nextSpot(s) { roam.wx = rand(s * 1.5, W - s * 1.5); roam.wy = rand(s * 1.5, H * 0.85); }
+// Somewhere to perch: anything on screen that reads as a ledge, wide enough for both birds side by side. That's the top
+// of a photo, a card or box (anything with a background, a border or a shadow), or a heading's first line of letters.
+// Now and then, or when there's nothing else, the bottom of the screen.
+const pageHeader = document.querySelector("body > header");
+const headerBottom = () => { const r = pageHeader && pageHeader.getBoundingClientRect(); return r && r.bottom > 0 ? r.bottom : 0; };
+const ledge = el => {
+  const cs = getComputedStyle(el);
+  if (cs.visibility === "hidden" || cs.position === "fixed" || cs.position === "sticky") return false;
+  const bg = cs.backgroundColor.match(/[\d.]+/g), alpha = !bg ? 0 : bg.length > 3 ? Number(bg[3]) : 1;
+  return alpha > 0.5 || cs.backgroundImage !== "none" || parseFloat(cs.borderTopWidth) > 0 || cs.boxShadow !== "none";
+};
+function perchesNow(s) {
+  const out = [], roomy = s * 5.2, top = headerBottom() + s * 1.2;
+  for (const el of document.querySelectorAll("main *, footer h2, footer .brand")) {
+    if (/^(SCRIPT|STYLE|BR|SOURCE|OPTION)$/.test(el.tagName) || el.closest("dialog, [hidden]")) continue;
+    const r = el.getBoundingClientRect();
+    if (r.top < top || r.top > H - s * 2 || r.width < roomy || r.height < s * 0.6 || r.left < -1 || r.right > W + 1) continue;
+    if (/^H[1-3]$/.test(el.tagName)) {                            // a heading: stand on its first line of letters
+      const range = document.createRange(); range.selectNodeContents(el);
+      const rects = [...range.getClientRects()].filter(q => q.width > 2), first = rects[0];
+      if (!first) continue;
+      const line = rects.filter(q => Math.abs(q.top - first.top) < 3), left = Math.min(...line.map(q => q.left)), right = Math.max(...line.map(q => q.right));
+      const fs = parseFloat(getComputedStyle(el).fontSize) || 16;
+      if (right - left >= roomy) out.push({ el, kind: "heading", dl: left - r.left, dr: right - r.left, dt: first.top - r.top + Math.max(0, (first.height - fs) / 2) + fs * 0.2 });
+    } else if (/^(IMG|VIDEO|FIGURE|PICTURE)$/.test(el.tagName) || ledge(el)) {
+      out.push({ el, kind: /^(IMG|VIDEO|FIGURE|PICTURE)$/.test(el.tagName) ? "photo" : "box", dl: 0, dr: r.width, dt: 0 });
+    }
+  }
+  return out;
+}
 function pickPerch(s) {
-  const spots = [...document.querySelectorAll(PERCHES)].filter(el => { const r = el.getBoundingClientRect(); return r.top > s * 3 && r.top < H - s * 2 && r.width > s * 6; });
-  return spots.length && Math.random() < 0.7 ? { el: spots[Math.floor(Math.random() * spots.length)], fx: Math.random() } : { el: null, fx: Math.random() };
+  const spots = Math.random() < 0.88 ? perchesNow(s) : [];
+  const p = spots.length ? { ...spots[Math.floor(Math.random() * spots.length)], fx: Math.random() } : { el: null, kind: "bottom", fx: Math.random() };
+  cv.dataset.perch = p.kind;                                      // where they last chose to go (handy when checking)
+  return p;
 }
 function perchSpot(p, s) {
   if (p.fixed) return { x: p.x, y: p.y };
   if (p.el) {
-    const r = p.el.getBoundingClientRect();
-    if (!p.el.isConnected || r.top < s * 2 || r.top > H - s * 2) return null;   // gone, or scrolled away
-    return { x: r.left + s * 2.4 + p.fx * Math.max(0, r.width - s * 4.8), y: r.top - s * 0.42 };
+    const r = p.el.getBoundingClientRect(), y = r.top + p.dt;
+    if (!p.el.isConnected || r.width === 0 || y < headerBottom() + s || y > H - s * 2) return null;   // gone, or scrolled away
+    const left = r.left + p.dl, right = r.left + p.dr;
+    return { x: left + s * 2.4 + p.fx * Math.max(0, right - left - s * 4.8), y: y - s * 0.42 };
   }
   return { x: s * 2.4 + p.fx * (W - s * 4.8), y: H - safeBottom - s * 0.45 };
 }
