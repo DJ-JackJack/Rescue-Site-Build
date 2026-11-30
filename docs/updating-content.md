@@ -81,6 +81,17 @@ The games on the Animal Guardian Alliance page (`site/assets/games.js`): Go on G
 - `game_art`: `kind` (dog, cat, bunny, bone, bowl), `photo_url`, `photo_alt`. The edit page keeps these as PNGs, so a see-through background stays see-through. With none of a kind, the games show an emoji.
 - Baby Steps has no table of its own: a 6 by 9 board, made fresh each time, with 3, 4 or 5 animals by level, 4 to 6 bones (a bank question each; a wrong answer and the bone is gone) and a food bowl (a treat to offer). Next to an animal, a tap rolls the dice: 50/50, but never more than 3 no's in a row from the same animal. A yes is 5 points; offering a bone or the bowl rolls again; trying to pet a no sends the child back to the start.
 
+## The birds
+
+`site/assets/birds.js`, on every page built from `site/layout.html` (not the edit page): two cockatiels drawn on a see-through canvas (`canvas.birds`, `pointer-events: none`) that chase the pointer, colored like the twins (a cinnamon and a pearl). Only where the pointer is fine and can hover (`(hover: hover) and (pointer: fine)`), so phones and tablets get nothing.
+
+- The real pointer is never changed or hidden. A landed bird waits while the pointer moves slowly near it; right on a bird the pointer becomes a hand, and that click (only that one) sends both off the top of the screen until the page is refreshed. Nothing is stored for that.
+- While the pointer rests (6 seconds) they perch, and every 8 to 16 seconds fly to a new perch: the top of a `.box`, `.formcard`, `.gcardl`, `.goal`, supporter or wishlist card, or the bottom of the screen.
+- Off when the device asks for reduced motion. The footer's **Hide the birds** (`[data-birds-opt]`) turns them off or on, kept in `localStorage` (`tt-birds`: `off` or `on`), as the Privacy page says.
+- They pause while a `dialog` is open (the games, an animal's journey) and while the tab is hidden, and only redraw when something moved.
+- Wording: `js.birds.hide`, `js.birds.show`, `js.birds.gone` (the build reads `birds.js` for its phrases, like `site.js` and `games.js`).
+- Tests start with them hidden (`newPage` sets `tt-birds` to `off` unless given `birds: true`), so a bird can't land on a test's click.
+
 ## Photos sent for the games
 
 The Send a Photo page (`site/pages/send-a-photo.html`) asks visitors for photos of their own pets for the Matching game. While Matching is on the shelf, no page links to it, but it keeps working at its address. While its list loads it says so, and if the list can't load it says to refresh, never that it has everything. Migrations: `20261121_game_photo_submissions.sql` (tables, bucket, functions) and `20261121_zz_game_photos_content.sql` (a draft pair and the starting list).

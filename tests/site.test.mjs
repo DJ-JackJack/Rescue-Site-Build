@@ -299,6 +299,59 @@ async function clean(p, what) {
   await ctx.close();
 }
 
+// ---------- the twins: two cockatiels that fly after the pointer ----------
+{
+  const painted = p => p.evaluate(() => { const c = document.querySelector("canvas.birds"); if (!c) return -1; const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
+  const { ctx, p } = await newPage(browser, { phone: false, birds: true });
+  await p.goto(B); await wait(p, 600);
+  const opt = p.locator("[data-birds-opt] button");
+  ok((await p.locator("canvas.birds").count()) === 1 && await opt.isVisible() && (await opt.innerText()) === "Hide the birds", "on a computer the birds are on, with Hide the birds in the footer");
+  for (let i = 0; i <= 20; i++) { await p.mouse.move(300 + i * 12, 200 + i * 6); await wait(p, 16); }
+  await wait(p, 1500);
+  ok(await painted(p) > 300, "they fly after the pointer and land beside it");
+  // the first bird's middle, from the drawing: right of the pointer's last spot
+  const target = await p.evaluate(() => { const c = document.querySelector("canvas.birds"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let sx = 0, sy = 0, n = 0;
+    for (let y = 0; y < c.height; y++) for (let x = 560; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]) { sx += x; sy += y; n++; } return n ? [sx / n, sy / n] : null; });
+  const from = [540, 320];
+  for (let i = 1; i <= 40; i++) { await p.mouse.move(from[0] + (target[0] - from[0]) * i / 40, from[1] + (target[1] - from[1]) * i / 40); await wait(p, 30); }
+  await wait(p, 200);
+  ok((await p.evaluate(() => document.documentElement.style.cursor)) === "pointer", "moving slowly onto a bird: it waits, and the pointer becomes a hand");
+  await p.mouse.down(); await p.mouse.up(); await wait(p, 3000);
+  ok(await painted(p) === 0 && /flew off.*refresh/.test(await p.locator(".birdtoast").innerText()), "clicking it sends them off until the page is refreshed, and says so");
+  ok((await p.evaluate(() => localStorage.getItem("tt-birds"))) === null, "shooing them isn't remembered");
+  await p.reload(); await wait(p, 600);
+  for (let i = 0; i <= 10; i++) { await p.mouse.move(300 + i * 15, 300); await wait(p, 16); }
+  await wait(p, 1200);
+  ok(await painted(p) > 300, "after a refresh they're back");
+  await opt.click(); await wait(p, 300);
+  ok(await painted(p) === 0 && (await opt.innerText()) === "Show the birds" && (await p.evaluate(() => localStorage.getItem("tt-birds"))) === "off", "Hide the birds hides them, and the choice is kept on this device");
+  await p.reload(); await wait(p, 600); await p.mouse.move(400, 300); await wait(p, 600);
+  ok(await painted(p) === 0 && (await opt.innerText()) === "Show the birds", "still hidden after a refresh");
+  await opt.click(); await p.mouse.move(420, 320); await wait(p, 1500);
+  ok(await painted(p) > 300, "Show the birds brings them back");
+  ok(!p.errs.length && !(await overflow(p)), "birds: no errors, and the page doesn't get wider" + errors(p));
+  await ctx.close();
+}
+{
+  const { ctx, p } = await newPage(browser, { phone: false, birds: true, ctxOpts: { reducedMotion: "reduce" } });
+  await p.goto(B); await wait(p, 600); await p.mouse.move(400, 300); await wait(p, 600);
+  ok((await p.locator("[data-birds-opt] button").innerText()) === "Show the birds" && (await p.evaluate(() => { const c = document.querySelector("canvas.birds"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; return d.some(x => x); })) === false,
+    "a device that asks for less motion starts with them hidden, and can show them");
+  await ctx.close();
+}
+{
+  const { ctx, p } = await newPage(browser, { birds: true });
+  await p.goto(B); await wait(p, 600);
+  ok((await p.locator("canvas.birds").count()) === 0 && !(await p.locator("[data-birds-opt]").isVisible()), "phones and tablets get no birds, and no button for them");
+  await ctx.close();
+}
+{
+  const { ctx, p } = await newPage(browser, { phone: false, birds: true });
+  await p.goto(B + "edit/"); await wait(p, 500);
+  ok((await p.locator("canvas.birds").count()) === 0, "the edit page has no birds");
+  await ctx.close();
+}
+
 // ---------- the message forms ----------
 {
   const { ctx, p, sb } = await open("help/");

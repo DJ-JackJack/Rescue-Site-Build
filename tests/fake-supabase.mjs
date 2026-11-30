@@ -435,11 +435,14 @@ export async function setup(port) {
 }
 // A fresh phone (or computer, phone: false) with its own fake Supabase. session: start signed in.
 // ctxOpts: more browser settings, like a userAgent.
-export async function newPage(browser, { sb = fakeSupabase(), phone = true, session = false, init, ctxOpts = {} } = {}) {
+// birds: leave the twins (birds.js) on; everywhere else they start hidden, as if "Hide the birds" had been tapped, so
+// nothing they do can land on a test's click
+export async function newPage(browser, { sb = fakeSupabase(), phone = true, session = false, init, ctxOpts = {}, birds = false } = {}) {
   const ctx = await browser.newContext({ ...(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { viewport: { width: 1280, height: 900 } }), ...ctxOpts });
   await ctx.route(SB + "/**", r => sb.handle(r));
   await ctx.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
   if (session) await ctx.addInitScript(s => { if (!sessionStorage.getItem("seeded")) { localStorage.setItem("tt-editor-session", s); sessionStorage.setItem("seeded", "1"); } }, JSON.stringify(sb.session()));
+  if (!birds) await ctx.addInitScript(() => { try { if (!localStorage.getItem("tt-birds")) localStorage.setItem("tt-birds", "off"); } catch {} });
   if (init) await ctx.addInitScript(init);
   const p = await ctx.newPage();
   p.errs = []; p.dialogs = [];
