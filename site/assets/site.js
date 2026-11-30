@@ -208,7 +208,7 @@ function petHTML(a, i) {
   const d = daysToHome(a);
   const sub = a.note || (d !== null ? t("js.animal.home-in", "Home in {n} days", { n: d }) : "");
   const pic = (EMOJI[a.species] || "🐾") + photoTag(a.photo_url, "", a.photo_frame);
-  return `<li${ed("animals", a.id, a.name)}><button class="pet" type="button" aria-haspopup="dialog" data-id="${h(a.id)}"><span class="ph ${BG[i % 6]}" aria-hidden="true">${pic}</span><span class="bd"><b>${h(a.name)}</b><span class="chip ${cls}">${h(label)}</span>${sub ? `<small>${h(sub)}</small>` : ""}</span></button></li>`;
+  return `<li${ed("animals", a.id, a.name)}><button class="pet" type="button" aria-haspopup="dialog" data-id="${h(a.id)}" data-species="${h(a.species || "")}"><span class="ph ${BG[i % 6]}" aria-hidden="true">${pic}</span><span class="bd"><b>${h(a.name)}</b><span class="chip ${cls}">${h(label)}</span>${sub ? `<small>${h(sub)}</small>` : ""}</span></button></li>`;
 }
 function countsHTML(animals) {
   const c = s => animals.filter(a => a.status === s).length;

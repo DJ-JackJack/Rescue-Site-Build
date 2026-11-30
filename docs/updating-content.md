@@ -87,11 +87,21 @@ The games on the Animal Guardian Alliance page (`site/assets/games.js`): Go on G
 
 - The real pointer is never changed or hidden. A landed bird waits while the pointer moves slowly near it; right on a bird the pointer becomes a hand, and that click (or a tap on a bird on a touch screen) sends both off the top of the screen until the page is refreshed. A click or tap on something clickable under a bird always goes to it instead. Nothing is stored for that.
 - While the pointer rests (6 seconds) they perch, and every 8 to 16 seconds fly to a new perch: anything on screen that reads as a ledge and is wide enough for both, below the sticky header. That's the top of a photo, a card or box (anything with a background, a border or a shadow, but not styled words like gradient text), or a heading's first line of letters, and only where the space they'd sit in, crest included, is clear of words, buttons and pictures. Nothing tilted (like the pinned photos on the home page), since its top isn't level. Now and then (about 1 in 8), or when there's nothing else, they go to the bottom of the screen (above a phone's home bar). The canvas's `data-perch` says which kind they last picked. Perched on a card, they ride along with it as the page scrolls.
-- Off when the device asks for reduced motion. The footer's **Hide the birds** (`[data-birds-opt]`) turns them off or on, kept in `localStorage` (`tt-birds`: `off` or `on`), as the Privacy page says.
+- Off when the device asks for reduced motion. The footer's **Hide the animals** (`[data-birds-opt]`) turns them and the dogs off or on, kept in `localStorage` (`tt-birds`: `off` or `on`), as the Privacy page says.
 - From page to page they carry on from the same spot on the screen: leaving a page saves where they are (as fractions of the window) in `sessionStorage` (`tt-birds-spot`), for that tab only. On a computer that puts them right beside the pointer, which hasn't moved; on a touch screen, unless they were at the bottom, they're soon off to a perch on the new page. After a shoo, the next page has them fly in from the top to a perch.
 - They pause while a `dialog` is open (the games, an animal's journey) and while the tab is hidden, and only redraw when something moved.
-- Wording: `js.birds.hide`, `js.birds.show`, `js.birds.gone` (the build reads `birds.js` for its phrases, like `site.js` and `games.js`).
+- Wording: `js.animals.hide`, `js.animals.show`, `js.birds.gone` (the build reads `birds.js` for its phrases, like `site.js` and `games.js`).
 - Tests start with them hidden (`newPage` sets `tt-birds` to `off` unless given `birds: true`), so a bird can't land on a test's click.
+
+## The dogs on the cards
+
+`site/assets/dogs.js`, on the same pages as the birds: when the mouse rests on a dog's card for about half a second (`.pet[data-species="dog"]` on Happy Tales and the home page, `.rescue` on Rescues, `.advcard` on Rescues on Sniffari), a little dog hops onto the top of the card, trots along it, sits and wags. Moving off the card, it trots off and hops down; coming back before it's gone, it sits again. Every dog is mixed at random: size, leg and body length, chunkiness, snout, ears, tail, coat and markings. A narrow card gets a smaller dog.
+
+- On touch screens a dog hops onto a dog card as it scrolls into view (60% showing), one dog at a time and at most one every 8 seconds, sits about 5 seconds, then trots off.
+- Drawn on its own see-through canvas (`canvas.dogs`), so the card stays fully clickable. Gone while a `dialog` is open.
+- They share the birds' switch: the footer's **Hide the animals** (`tt-birds`), and they're off for reduced motion. `birds.js` sends `tt-animals` when it changes.
+- A card with a dog on it gets `data-dog-on`; the birds don't perch there, and `dogs.js` sends `tt-dog` so birds perched on that card move.
+- Tests start with them hidden, like the birds.
 
 ## Photos sent for the games
 
