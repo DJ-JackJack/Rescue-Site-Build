@@ -193,26 +193,34 @@ function nextSpot(s) { roam.wx = rand(s * 1.5, W - s * 1.5); roam.wy = rand(s * 
 // Now and then, or when there's nothing else, the bottom of the screen.
 const pageHeader = document.querySelector("body > header");
 const headerBottom = () => { const r = pageHeader && pageHeader.getBoundingClientRect(); return r && r.bottom > 0 ? r.bottom : 0; };
+// tilted (like the pinned photos on the home page), so its top edge isn't level: no good to stand on
+const tilted = el => { for (let n = el, i = 0; n && i < 4 && n.tagName !== "MAIN"; n = n.parentElement, i++) { const m = getComputedStyle(n).transform.match(/^matrix\(([^)]+)\)/); if (m && Math.abs(Number(m[1].split(",")[1])) > 0.01) return true; } return false; };
 const ledge = el => {
   const cs = getComputedStyle(el);
   if (cs.visibility === "hidden" || cs.position === "fixed" || cs.position === "sticky") return false;
+  if (/^(inline|contents)$/.test(cs.display) || cs.backgroundClip === "text" || cs.webkitBackgroundClip === "text") return false;   // styled words, not a box
   const bg = cs.backgroundColor.match(/[\d.]+/g), alpha = !bg ? 0 : bg.length > 3 ? Number(bg[3]) : 1;
   return alpha > 0.5 || cs.backgroundImage !== "none" || parseFloat(cs.borderTopWidth) > 0 || cs.boxShadow !== "none";
 };
+// the space where the birds would sit, just above a ledge, has to be clear: no words, buttons or pictures under them
+const CONTENT = /^(P|H[1-6]|A|SPAN|LI|BUTTON|IMG|LABEL|INPUT|TEXTAREA|SELECT|STRONG|EM|B|I|SMALL|FIGCAPTION|TD|TH|DT|DD|BLOCKQUOTE|SVG|VIDEO|PICTURE|CANVAS|CODE)$/;
+// (y is where their feet go; it checks at body height and at crest height)
+const clearAbove = (left, right, y, s) => [0.3, 0.75].every(up => [0.15, 0.5, 0.85].every(f => { const at = document.elementFromPoint(left + (right - left) * f, y - s * up); return !at || !(CONTENT.test(at.tagName.toUpperCase()) || at.closest("a, button")); }));
 function perchesNow(s) {
   const out = [], roomy = s * 5.2, top = headerBottom() + s * 1.2;
   for (const el of document.querySelectorAll("main *, footer h2, footer .brand")) {
     if (/^(SCRIPT|STYLE|BR|SOURCE|OPTION)$/.test(el.tagName) || el.closest("dialog, [hidden]")) continue;
     const r = el.getBoundingClientRect();
-    if (r.top < top || r.top > H - s * 2 || r.width < roomy || r.height < s * 0.6 || r.left < -1 || r.right > W + 1) continue;
+    if (r.top < top || r.top > H - s * 2 || r.width < roomy || r.height < s * 0.6 || r.left < -1 || r.right > W + 1 || tilted(el)) continue;
     if (/^H[1-3]$/.test(el.tagName)) {                            // a heading: stand on its first line of letters
       const range = document.createRange(); range.selectNodeContents(el);
       const rects = [...range.getClientRects()].filter(q => q.width > 2), first = rects[0];
       if (!first) continue;
       const line = rects.filter(q => Math.abs(q.top - first.top) < 3), left = Math.min(...line.map(q => q.left)), right = Math.max(...line.map(q => q.right));
       const fs = parseFloat(getComputedStyle(el).fontSize) || 16;
-      if (right - left >= roomy) out.push({ el, kind: "heading", dl: left - r.left, dr: right - r.left, dt: first.top - r.top + Math.max(0, (first.height - fs) / 2) + fs * 0.2 });
-    } else if (/^(IMG|VIDEO|FIGURE|PICTURE)$/.test(el.tagName) || ledge(el)) {
+      const dt = first.top - r.top + Math.max(0, (first.height - fs) / 2) + fs * 0.2;
+      if (right - left >= roomy && clearAbove(left + s * 1.5, right - s * 1.5, r.top + dt, s)) out.push({ el, kind: "heading", dl: left - r.left, dr: right - r.left, dt });
+    } else if ((/^(IMG|VIDEO|FIGURE|PICTURE)$/.test(el.tagName) || ledge(el)) && clearAbove(r.left + s * 1.5, r.right - s * 1.5, r.top, s)) {
       out.push({ el, kind: /^(IMG|VIDEO|FIGURE|PICTURE)$/.test(el.tagName) ? "photo" : "box", dl: 0, dr: r.width, dt: 0 });
     }
   }
