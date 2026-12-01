@@ -9,8 +9,13 @@
    - They share the birds' switch: "Hide the animals" in the footer (localStorage "tt-birds", kept by birds.js, which
      says when it changes), and they're off for anyone whose device asks for less motion.
    - A card with a dog on it is marked data-dog-on, so the birds don't perch there, and the birds are told
-     ("tt-dog"), so any perched on that card move aside. */
+     ("tt-dog"), so any perched on that card move aside.
+   - Walking, a dog leaves tiny paw prints along the top of the card, which fade away.
+   - The shelter goal bars: as one comes into view it fills up from empty, with a little dog running along at the
+     end of it, which then sits and wags at its spot before fading. With the animals hidden, the bars are just full.
+   - Not on Caring for Yourself, which stays calm. */
 (() => {
+if ((window.SITE || {}).scope === "care-for-yourself") return;
 const SEL = '.pet[data-species="dog"], .rescue, .advcard';
 const fine = window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -168,7 +173,7 @@ function spawn(card, autoLeave) {
   kick();
 }
 function gone(card) { dogs.delete(card); card.removeAttribute("data-dog-on"); }
-function clearAll() { for (const card of [...dogs.keys()]) gone(card); }
+function clearAll() { for (const card of [...dogs.keys()]) gone(card); prints.length = 0; }
 function stay(card) { const d = dogs.get(card); if (!d) return false; d.leaveAt = 0; if (d.mode === "leave" || d.mode === "walkoff") { d.mode = "walk"; d.tx = d.x; } return true; }
 
 // a mouse resting on a dog card (the cards come and go as lists load, so this watches the whole page)
@@ -193,7 +198,70 @@ if (!fine && "IntersectionObserver" in window) {
   watch(document);
   new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && watch(n)))).observe(document.body, { childList: true, subtree: true });
 }
-addEventListener("tt-animals", e => { on = !!(e.detail && e.detail.on); if (!on) clearAll(); });
+addEventListener("tt-animals", e => { on = !!(e.detail && e.detail.on); if (!on) { clearAll(); fullBars(); } else watchBars(document); });
+
+// ---------- paw prints ----------
+const prints = [];   // { card, x, side, born, u }
+function drawPrints(tm) {
+  for (let i = prints.length - 1; i >= 0; i--) {
+    const p = prints[i], age = tm - p.born;
+    if (age > 1800 || !p.card.isConnected) { prints.splice(i, 1); continue; }
+    const r = p.card.getBoundingClientRect(), x = r.left + p.x, y = r.top + p.u * 0.28 + p.side * p.u * 0.1, k = p.u * 0.05;
+    ctx.globalAlpha = 0.42 * (1 - age / 1800); ctx.fillStyle = "#5B4380";
+    ctx.beginPath(); ctx.ellipse(x, y, k * 1.3, k * 1.05, 0, 0, Math.PI * 2); ctx.fill();          // the pad
+    for (const [dx, dy] of [[-1.25, -1.3], [0, -1.75], [1.25, -1.3]]) { ctx.beginPath(); ctx.arc(x + dx * k * p.dir, y + dy * k, k * 0.5, 0, Math.PI * 2); ctx.fill(); }   // toes
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- the shelter goal bars ----------
+const FILL = ".goal .track .fill";
+const bars = new Map();   // fill -> { target, state: "waiting" | "running", t0, dur, d }
+let barIO = null;
+function fullBars() { for (const [fill, b] of bars) fill.style.width = b.target + "%"; bars.clear(); }
+function watchBars(root) {
+  if (!on || !("IntersectionObserver" in window)) return;
+  barIO = barIO || new IntersectionObserver(list => { for (const en of list) if (en.isIntersecting && en.intersectionRatio >= 0.6) { barIO.unobserve(en.target); runBar(en.target); } }, { threshold: [0.6] });
+  const found = [];
+  if (root.matches && root.matches(FILL)) found.push(root);
+  if (root.querySelectorAll) found.push(...root.querySelectorAll(FILL));
+  for (const fill of found) {
+    const target = parseFloat(fill.style.width) || 0;
+    if (bars.has(fill) || target < 4) continue;                     // too little to run along
+    bars.set(fill, { target, state: "waiting" });
+    fill.style.width = "0%";                                         // it fills up once it's seen
+    barIO.observe(fill.parentElement);
+  }
+}
+function runBar(track) {
+  const fill = track.querySelector(".fill"), b = fill && bars.get(fill);
+  if (!b || b.state !== "waiting") return;
+  if (!on || popupOpen()) { fill.style.width = b.target + "%"; bars.delete(fill); return; }
+  const g = newDog();
+  Object.assign(b, { state: "running", t0: now(), dur: 900 + b.target * 14,
+    d: { g, u: Math.max(11, Math.min(15, track.getBoundingClientRect().height * 0.85)), x: 0, faceS: 1, face: 1, mode: "walk", p: 0, sit: 0, ph: 0, moving: 1, hopY: 0, alpha: 1, tilt: 0, tiltT: 9, blink: 0, blinkT: rand(1, 3), tongue: 0, tongueT: 9 } });
+  kick();
+}
+function stepBars(dt, tm) {
+  for (const [fill, b] of bars) {
+    if (b.state !== "running") continue;
+    if (!fill.isConnected) { bars.delete(fill); continue; }
+    const p = Math.min(1, (tm - b.t0) / b.dur), eased = 1 - Math.pow(1 - p, 2.2), d = b.d;
+    fill.style.width = (b.target * eased).toFixed(2) + "%";
+    const r = fill.parentElement.getBoundingClientRect(), x = r.left + r.width * (b.target * eased) / 100;
+    if (p < 1) { d.ph += dt * 13; d.moving = 1; d.mode = "walk"; }
+    else {                                                           // at the end: sits, wags, then fades
+      b.doneAt = b.doneAt || tm; d.mode = "sit"; d.moving = Math.max(0, d.moving - dt * 6); d.sit = Math.min(1, d.sit + dt * 3);
+      d.blinkT -= dt; if (d.blinkT <= 0) { d.blink = 0.13; d.blinkT = rand(2, 4); } d.blink = Math.max(0, d.blink - dt);
+      if (tm - b.doneAt > 2200) d.alpha = Math.max(0, 1 - (tm - b.doneAt - 2200) / 500);
+      if (d.alpha <= 0) { fill.style.width = b.target + "%"; bars.delete(fill); continue; }
+    }
+    if (r.bottom > -60 && r.top < H + 60) drawDog(d, Math.max(r.left + d.u * 0.6, x - d.u * 0.5), r.top, tm);
+  }
+}
+const runningBars = () => [...bars.values()].some(b => b.state === "running");
+watchBars(document);
+new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && watchBars(n)))).observe(document.body, { childList: true, subtree: true });
 
 // ---------- moving them ----------
 let last = now(), running = false;
@@ -235,10 +303,16 @@ function frame(tm) {
     const r = card.getBoundingClientRect();
     if (!card.isConnected || !step(d, r.width, dt, tm)) { gone(card); continue; }
     if (!fine && (r.bottom < 0 || r.top > H)) { gone(card); continue; }   // scrolled away on a phone
+    if (d.mode === "walk" || d.mode === "walkoff") {                                // a paw print at every step
+      if (d.nextPrint === undefined) d.nextPrint = d.ph;
+      if (d.ph >= d.nextPrint) { d.nextPrint = d.ph + Math.PI / 2; d.side = d.side ? 0 : 1; prints.push({ card, x: d.x + d.face * d.u * 0.25, side: d.side, dir: d.face, born: tm, u: d.u }); }
+    }
     if (r.bottom < -100 || r.top > H + 100) continue;
     drawDog(d, r.left + d.x, r.top, tm);
   }
-  if (dogs.size && on) requestAnimationFrame(frame); else { running = false; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); }
+  drawPrints(tm);
+  stepBars(dt, tm);
+  if ((dogs.size || prints.length || runningBars()) && on) requestAnimationFrame(frame); else { running = false; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); }
 }
-function kick() { if (!running && dogs.size && on) { running = true; last = now(); requestAnimationFrame(frame); } }
+function kick() { if (!running && (dogs.size || runningBars()) && on) { running = true; last = now(); requestAnimationFrame(frame); } }
 })();

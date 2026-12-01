@@ -101,7 +101,16 @@ The games on the Animal Guardian Alliance page (`site/assets/games.js`): Go on G
 - Drawn on its own see-through canvas (`canvas.dogs`), so the card stays fully clickable. Gone while a `dialog` is open.
 - They share the birds' switch: the footer's **Hide the animals** (`tt-birds`), and they're off for reduced motion. `birds.js` sends `tt-animals` when it changes.
 - A card with a dog on it gets `data-dog-on`; the birds don't perch there, and `dogs.js` sends `tt-dog` so birds perched on that card move.
+- Walking, a dog leaves tiny paw prints along the top of the card, which fade in under 2 seconds.
+- The shelter goal bars (`.goal .track .fill`): as one comes into view (60% showing) it fills up from empty over a second or two, with a little dog running along at the end of it, which then sits and wags before fading. With the animals hidden or less motion, `dogs.js` leaves the bars alone, so they're simply full to their number.
 - Tests start with them hidden, like the birds.
+
+## The footer cat, December, and the calm page
+
+- `site/assets/critters.js`: a cat (coat picked at random each page) sleeps curled on top of the footer, breathing, with the odd "z". When the footer's top comes into view it wakes for about 5 seconds: sits up, yawns, flicks its tail, blinks, then curls back up. It wakes again the next time you scroll back down to it. Its own canvas (`canvas.critters`), under the birds.
+- December, by the visitor's own date: the twins wear Santa hats (`birds.js`), and gentle snow falls over the top section of the home page (`critters.js`). Both are gone again in January without any change.
+- All of these follow **Hide the animals** and reduced motion, and pause while a pop-up is open.
+- Caring for Yourself (crisis lines, pet loss) stays calm: `birds.js`, `dogs.js` and `critters.js` all do nothing on that page (`SITE.scope` is `care-for-yourself`).
 
 ## Photos sent for the games
 
