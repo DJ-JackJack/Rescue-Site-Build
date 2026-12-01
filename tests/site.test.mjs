@@ -484,6 +484,37 @@ async function clean(p, what) {
   await ctx.close();
 }
 
+// ---------- the Willow Woods horse: the page sits still, and a horse gallops across and rears ----------
+{
+  const horseIs = p => p.evaluate(() => { const c = document.querySelector("canvas.horse"); return c ? c.dataset.horse || "" : null; });
+  const until = async (p, test, ms) => { const seen = []; for (let t = 0; t < ms; t += 100) { const s = await horseIs(p); seen.push(s); if (test(s)) return seen; await wait(p, 100); } return seen; };
+  const ink = p => p.evaluate(() => { const c = document.querySelector("canvas.horse"), r = devicePixelRatio, d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let top = 1e9, n = 0;
+    for (let y = 0; y < c.height; y += 2) for (let x = 0; x < c.width; x += 2) if (d[(y * c.width + x) * 4 + 3] > 40) { n++; if (y < top) top = y; } return { n, top: top / r }; });
+  let { ctx, p } = await newPage(browser, { phone: false, birds: true });
+  await p.goto(B + "privacy/"); await wait(p, 300);
+  ok(await horseIs(p) === null, "other pages have no horse");
+  await p.goto(B + "willow-woods/"); await wait(p, 2500);
+  ok(await horseIs(p) === "", "on Willow Woods, no horse while the page has only just been still");
+  let seen = await until(p, s => s === "rear", 9000);
+  ok(seen.includes("in") && seen.includes("rear"), "once the page sits still, a horse gallops in and rears up");
+  const up = await ink(p), headerBottom = await p.evaluate(() => document.querySelector("body > header").getBoundingClientRect().bottom);
+  ok(up.n > 200 && up.top >= headerBottom, `it's drawn on the screen, below the menu bar (top ${Math.round(up.top)}, bar ends ${Math.round(headerBottom)})`);
+  seen = await until(p, s => s === "", 9000);
+  ok(seen.includes("out") && seen[seen.length - 1] === "", "then it gallops off the other side");
+  await p.mouse.move(400, 400); await p.mouse.move(420, 410); await wait(p, 6000);
+  ok(await horseIs(p) === "", "another can't come for a while, even after moving and sitting still again");
+  await p.locator("[data-birds-opt] button").click(); await wait(p, 200);
+  await p.reload(); await wait(p, 6500);
+  ok(await horseIs(p) === "" && (await ink(p)).n === 0, "with the animals hidden, no horse");
+  ok(!p.errs.length && !(await overflow(p)), "horse: no errors" + errors(p));
+  await ctx.close();
+  ({ ctx, p } = await newPage(browser, { birds: true }));
+  await p.goto(B + "willow-woods/");
+  seen = await until(p, s => s === "in" || s === "settle" || s === "rear", 8000);
+  ok(seen.some(s => s), "on a phone, a horse comes too" + errors(p));
+  await ctx.close();
+}
+
 // ---------- more critters: December hats and snow, the goal-bar dog, the footer cat, and a calm page ----------
 {
   const count = (p, sel, box, test, step = 2) => p.evaluate(([sel, b, test, step]) => { const c = document.querySelector(sel); if (!c) return -1; const r = devicePixelRatio, d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0;
