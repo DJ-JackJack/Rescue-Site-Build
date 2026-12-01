@@ -1,7 +1,9 @@
 /* The footer cat and December snow.
    - A cat sleeps curled up on top of the footer, breathing slowly, with the odd "z" floating up. When you scroll down to
      the footer it wakes: sits up, yawns, flicks its tail and blinks, then curls back up to sleep. It wakes again the next
-     time you come back down. Its coat is picked at random each page.
+     time you come back down. Its coat is picked at random each page. If the birds come too close, it springs up, turns
+     to them and swats a few times; they flutter off (birds.js, window.ttBirds), and it curls back up after a moment.
+     It needs a few seconds before it'll swat again.
    - In December (by the visitor's own date), gentle snow falls over the top of the home page.
    - Drawn on a see-through layer that clicks pass through. They follow the birds' switch ("Hide the animals",
      localStorage "tt-birds", and "tt-animals" when it changes), are off for anyone whose device asks for less motion,
@@ -37,7 +39,7 @@ const COATS = [
   { c: "#F3EFE7", patch: "#D98A3D" }, { c: "#2F2C33", bib: "#F3EFE7" },
 ];
 const coat = pick(COATS), line = mix(coat.c, coat.c === "#2F2C33" ? -0.6 : -0.55);
-const cat = { t0: null, ready: true, blink: 0, blinkT: 2, zT: 1, zs: [] };
+const cat = { t0: null, ready: true, blink: 0, blinkT: 2, zT: 1, zs: [], bat0: null, cool: 0, face: -1, swatted: false };
 function shape(path, fill) { ctx.beginPath(); path(); ctx.fillStyle = fill; ctx.fill(); ctx.stroke(); }
 const oval = (x, y, rx, ry, fill, rot = 0) => shape(() => ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2), fill);
 const tri = (a, b, c, fill) => shape(() => { ctx.moveTo(...a); ctx.lineTo(...b); ctx.lineTo(...c); ctx.closePath(); }, fill);
@@ -59,14 +61,19 @@ function curled(c, breathe) {
   band(-c * 0.85, -c * 0.16, -c * 0.1, c * 0.1, c * 0.62, -c * 0.12, c * 0.18, coat.stripe || coat.c);  // tail wrapped round the front
 }
 // sitting up, facing right: yawn 0..1, swish -1..1
-function sitting(c, yawn, swish, blink) {
+function sitting(c, yawn, swish, blink, swipe) {
   band(-c * 0.3, -c * 0.12, -c * 1.0, -c * 0.05, -c * 1.0 - swish * c * 0.1, -c * 0.55 - swish * c * 0.25, c * 0.16, coat.stripe || coat.c);   // tail
   oval(-c * 0.08, -c * 0.34, c * 0.5, c * 0.34, coat.c);                                           // haunch
   oval(c * 0.2, -c * 0.74, c * 0.34, c * 0.56, coat.c);                                            // chest
   if (coat.bib) oval(c * 0.32, -c * 0.7, c * 0.16, c * 0.34, coat.bib);
   if (coat.stripe) { ctx.strokeStyle = coat.stripe; ctx.lineWidth = c * 0.07; for (const a of [-2.4, -1.9]) { ctx.beginPath(); ctx.arc(-c * 0.08, -c * 0.34, c * 0.36, a, a + 0.5); ctx.stroke(); } ctx.strokeStyle = line; ctx.lineWidth = lw; }
   band(c * 0.16, -c * 0.5, c * 0.16, -c * 0.25, c * 0.16, -c * 0.03, c * 0.13, coat.c);          // front legs
-  band(c * 0.34, -c * 0.5, c * 0.34, -c * 0.25, c * 0.36, -c * 0.03, c * 0.13, coat.c);
+  if (swipe === null) band(c * 0.34, -c * 0.5, c * 0.34, -c * 0.25, c * 0.36, -c * 0.03, c * 0.13, coat.c);
+  else {                                                                                            // one paw up, swatting
+    const sx = c * 0.4, sy = -c * 0.8, a = -0.5 - swipe * 0.8, len = c * 0.85, ex = sx + Math.cos(a) * len, ey = sy + Math.sin(a) * len;
+    band(sx, sy, (sx + ex) / 2, (sy + ey) / 2 - c * 0.06, ex, ey, c * 0.13, coat.c);
+    oval(ex, ey, c * 0.11, c * 0.1, coat.c);
+  }
   tri([c * 0.06, -c * 1.46], [c * 0.1, -c * 1.86], [c * 0.32, -c * 1.6], coat.patch || coat.c);     // ears
   tri([c * 0.36, -c * 1.62], [c * 0.58, -c * 1.9], [c * 0.62, -c * 1.46], coat.c);
   oval(c * 0.32, -c * 1.3, c * 0.36, c * 0.33, coat.c);                                            // head
@@ -91,13 +98,30 @@ function drawCat(tm, dt) {
     w = e < 0.5 ? e / 0.5 : e > 4.9 ? 1 - (e - 4.9) / 0.5 : 1;
     if (e > 0.6 && e < 1.7) yawn = Math.sin((e - 0.6) / 1.1 * Math.PI);
     if (e > 1.7) swish = Math.sin(e * 5);
-  } else if (e >= 5.4) cat.t0 = null;
+  } else if (e >= 5.4) { cat.t0 = null; cat.face = -1; }
   cat.blinkT -= dt; if (cat.blinkT <= 0) { cat.blink = 0.14; cat.blinkT = rand(1.5, 3.5); } cat.blink = Math.max(0, cat.blink - dt);
   const X = r.right - Math.min(150, W * 0.2), Y = r.top;
+  // birds too close: it springs up, turns to them and swats; they flutter off, and after a moment it settles back down
+  const head = { x: X, y: Y - c * 0.9 };
+  const dist = b => Math.hypot(b.x - head.x, b.y - head.y);
+  const near = (window.ttBirds && on ? window.ttBirds.where() : []).filter(b => dist(b) < c * 3.2).sort((a, b) => dist(a) - dist(b));
+  if (near.length && cat.bat0 === null && tm > cat.cool) { cat.bat0 = tm; cat.swatted = false; cat.zs.length = 0; }
+  let swipe = null;
+  if (cat.bat0 !== null) {
+    const b = (tm - cat.bat0) / 1000;
+    w = Math.max(w, Math.min(1, b / 0.15)); yawn = 0; swish = Math.sin(tm / 1000 * 12);
+    if (!cat.swatted && near.length) cat.face = near[0].x > X ? 1 : -1;                      // keeps turning to the closest bird until it swats
+    if (b > 0.15 && b < 1.35) {
+      swipe = Math.sin((b - 0.15) * 15);
+      if (!cat.swatted && b > 0.3) { cat.swatted = true; if (window.ttBirds) window.ttBirds.scare(head.x, head.y); }
+    }
+    if (b >= 1.6) { cat.bat0 = null; cat.cool = tm + 4000; cat.t0 = tm - 3400; cat.ready = false; }   // watches a moment, then curls up
+  }
+  cv.dataset.cat = cat.bat0 !== null ? "batting" : w > 0 ? "awake" : "asleep";   // what it's doing (handy when checking)
   lw = Math.max(1, c * 0.06);
-  ctx.save(); ctx.translate(X, Y); ctx.scale(-1, 1); ctx.lineJoin = "round"; ctx.strokeStyle = line; ctx.lineWidth = lw;
+  ctx.save(); ctx.translate(X, Y); ctx.scale(cat.face, 1); ctx.lineJoin = "round"; ctx.strokeStyle = line; ctx.lineWidth = lw;
   if (w < 1) { ctx.globalAlpha = 1 - w; curled(c, 1 + Math.sin(tm / 1000 * 2.2) * 0.04); }
-  if (w > 0) { ctx.globalAlpha = w; sitting(c, yawn, swish, cat.blink); }
+  if (w > 0) { ctx.globalAlpha = w; sitting(c, yawn, swish, cat.blink, swipe); }
   ctx.restore();
   // sleepy z's, drifting up from its head
   if (w === 0) { cat.zT -= dt; if (cat.zT <= 0) { cat.zT = 1.8; cat.zs.push({ x: X - c * 0.8, y: Y - c * 0.9, born: tm }); } }

@@ -472,6 +472,19 @@ async function clean(p, what) {
   await p.evaluate(() => scrollTo(0, document.querySelector("body > footer").getBoundingClientRect().top + scrollY - innerHeight * 0.6)); await wait(p, 1200);
   const fb = await p.evaluate(() => { const r = document.querySelector("body > footer").getBoundingClientRect(); return [r.right - 260, r.top - 80, r.right, r.top + 4]; });
   ok(await count(p, "canvas.critters", fb) > 20, "a cat naps on top of the footer, and wakes when you scroll down to it");
+  // the birds chase the pointer right up to the cat: it springs up and swats, and they flutter off
+  await wait(p, 5000);
+  ok(await p.evaluate(() => document.querySelector("canvas.critters").dataset.cat) === "asleep", "the cat has curled back up");
+  const catAt = await p.evaluate(() => { const r = document.querySelector("body > footer").getBoundingClientRect(); return { x: r.right - Math.min(150, innerWidth * 0.2), y: r.top }; });
+  const states = [];
+  for (let i = 0; i <= 40; i++) {
+    await p.mouse.move(catAt.x - 260 + i * 6, catAt.y - 30); await wait(p, 50);
+    states.push(await p.evaluate(() => document.querySelector("canvas.critters").dataset.cat));
+  }
+  ok(states.includes("batting"), "when the birds come too close, the cat springs up and swats at them");
+  const near = await p.evaluate(([x, y]) => document.querySelector("canvas.birds") && window.ttBirds.where().map(b => Math.round(Math.hypot(b.x - x, b.y - y))), [catAt.x, catAt.y - 22]);
+  await wait(p, 1500);
+  ok(await p.evaluate(() => document.querySelector("canvas.critters").dataset.cat) !== "batting", "then it stops swatting, and waits a few seconds before it will again" + ` (birds were ${near} px away)`);
   ok(!p.errs.length, "critters: no errors" + errors(p));
   await ctx.close();
   // a calm page
