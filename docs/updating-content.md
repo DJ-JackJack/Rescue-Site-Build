@@ -106,6 +106,16 @@ The games on the Animal Guardian Alliance page (`site/assets/games.js`): Go on G
 - Fetch: a click or tap on an empty spot throws a red ball. It bounces down to the bottom of the screen, and a dog (a new mix each time) runs in from the nearer side, follows it if it's still rolling, picks it up, wags, and trots back off that way with it. It takes about 5 seconds. Only empty space counts: not links, buttons, form boxes, photos, anything else with a pointing-hand pointer, or words (people click those to select). Nothing is thrown while the menu, the Edit menu, a pop-up or the on-page photo or pencil editing is open, or with a modifier key held. One ball at a time: clicks while a dog is out do nothing. While checking, `canvas.dogs` has `data-fetch` set to `thrown`, `run`, `grab`, `proud` or `off`.
 - Tests start with them hidden, like the birds.
 
+## The Willow Woods horse
+
+`site/assets/horse.js`, loaded only by the Willow Woods page (the script tag at the bottom of `site/pages/willow-woods.html`). When the page sits still for about 5 seconds (no mouse movement, scrolling, typing or touching), a horse gallops across the screen, slows to a stop in the middle, rears up on its hind legs pawing the air with a little whinny, comes back down with a puff of dust, and gallops off the other side. It takes about 7 seconds.
+
+- A new horse each time: bay, chestnut, black, dappled gray, palomino, buckskin or paint, sometimes with a white blaze, a star or white socks.
+- It runs at a random height on the screen, below the menu bar and with room above it to rear, with a soft shadow under it.
+- Once one has been, someone has to move or scroll before another can come, and there are at least 30 seconds between horses.
+- Not while a pop-up or the menu is open, or while the page's photos or pencils are being edited; a pop-up opening sends it away.
+- Its own see-through canvas (`canvas.horse`, under the birds and dogs). It follows **Hide the animals** and reduced motion. While checking, `canvas.horse` has `data-horse` set to `in`, `settle`, `rear`, `pause` or `out`.
+
 ## The footer cat, December, and the calm page
 
 - `site/assets/critters.js`: a cat (coat picked at random each page) sleeps curled on top of the footer, breathing, with the odd "z". When the footer's top comes into view it wakes for about 5 seconds: sits up, yawns, flicks its tail, blinks, then curls back up. It wakes again the next time you scroll back down to it. If the birds come within a few inches of it, it springs up (even from a nap), turns to the closest one and swats at them for a second or so. They chirp and fly off fast to a perch well away from it (at least 300 px), and stay away for about 8 seconds, even if the pointer is still beside the cat. Then they go back to following the pointer as usual. It then sits a moment and curls back up, and waits about 4 seconds before it will swat again. The birds share where they are through `window.ttBirds` (`where()` and `scare(x, y)`, in `birds.js`). While checking, `canvas.critters` has `data-cat` set to `asleep`, `awake` or `batting`. Its own canvas (`canvas.critters`), under the birds.
