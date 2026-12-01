@@ -555,10 +555,12 @@ for (const [when, dressed] of [[new Date("2026-12-15T12:00:00"), true], [new Dat
   ok(await count(p, "canvas.birds", null, RED, 1) > 20, "in December the twins wear Santa hats");
   ok(await count(p, "canvas.critters") > 20, "and snow falls on the home page");
   ok(await p.locator("header .xlights span").count() > 10, "colored lights hang along the menu bar");
+  ok(Number(await p.evaluate(() => document.querySelector("canvas.critters").dataset.pines || 0)) > 0, "snowy pines stand in the clear space at the bottom of the top section");
   const candy = await p.evaluate(() => { document.body.insertAdjacentHTML("beforeend", '<div class="goal" id="tgoal"><div class="track"><div class="fill" style="width:50%"></div></div></div>'); return getComputedStyle(document.querySelector("#tgoal .fill")).backgroundImage; });
   ok(/repeating-linear-gradient/.test(candy), "the goal bars get candy cane stripes");
   await p.evaluate(() => scrollTo(0, document.querySelector("body > footer").getBoundingClientRect().top + scrollY - innerHeight * 0.6)); await wait(p, 800);
   ok(await p.evaluate(() => document.querySelector("canvas.critters").dataset.box) === "1", "the footer cat naps in a gift box");
+  ok(await p.evaluate(() => document.querySelector("canvas.critters").dataset.tree) === "1", "under a decorated Christmas tree");
   await p.locator("[data-birds-opt] button").click(); await wait(p, 300);
   ok(await p.locator("header .xlights").count() === 0, "Hide the animals takes the lights down too");
   await ctx.close();
@@ -570,6 +572,8 @@ for (const [when, dressed] of [[new Date("2026-12-15T12:00:00"), true], [new Dat
   await wait(p, 1500);
   ok(await count(p, "canvas.birds", null, RED, 1) === 0 && await count(p, "canvas.critters") === 0, "the rest of the year: no hats, no snow");
   ok(await p.locator("header .xlights").count() === 0 && !(await p.evaluate(() => document.documentElement.classList.contains("tt-december"))), "and no lights or candy cane bars");
+  await p.evaluate(() => scrollTo(0, document.querySelector("body > footer").getBoundingClientRect().top + scrollY - innerHeight * 0.6)); await wait(p, 800);
+  ok(await p.evaluate(() => { const c = document.querySelector("canvas.critters").dataset; return !c.tree && !c.pines && !c.box; }), "and no trees or gift box");
   await ctx.close();
   // the shelter goal bars
   ({ ctx, p } = await newPage(browser, { phone: false, birds: true }));
