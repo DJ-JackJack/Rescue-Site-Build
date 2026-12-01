@@ -482,9 +482,11 @@ async function clean(p, what) {
     states.push(await p.evaluate(() => document.querySelector("canvas.critters").dataset.cat));
   }
   ok(states.includes("batting"), "when the birds come too close, the cat springs up and swats at them");
-  const near = await p.evaluate(([x, y]) => document.querySelector("canvas.birds") && window.ttBirds.where().map(b => Math.round(Math.hypot(b.x - x, b.y - y))), [catAt.x, catAt.y - 22]);
-  await wait(p, 1500);
-  ok(await p.evaluate(() => document.querySelector("canvas.critters").dataset.cat) !== "batting", "then it stops swatting, and waits a few seconds before it will again" + ` (birds were ${near} px away)`);
+  // the pointer stays right by the cat, but the birds keep away for a while
+  for (let i = 0; i < 25; i++) { await p.mouse.move(catAt.x - 40 + (i % 2) * 12, catAt.y - 30); await wait(p, 100); }
+  const away = await p.evaluate(([x, y]) => window.ttBirds.where().map(b => Math.round(Math.hypot(b.x - x, b.y - y))), [catAt.x, catAt.y - 22]);
+  ok(away.length === 2 && Math.min(...away) > 200, `they fly well away from it, even with the pointer still beside the cat (${away} px away)`);
+  ok(await p.evaluate(() => document.querySelector("canvas.critters").dataset.cat) !== "batting", "and it stops swatting, and settles back down");
   ok(!p.errs.length, "critters: no errors" + errors(p));
   await ctx.close();
   // a calm page

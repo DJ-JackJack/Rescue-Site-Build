@@ -260,18 +260,25 @@ function perchSpot(p, s) {
   }
   return { x: s * 2.4 + p.fx * (W - s * 4.8), y: H - safeBottom - s * 0.45 };
 }
+// startled by the footer cat: for a while they keep well away from it, whatever the pointer does
+let fled = null;
+const FLEE = 8000;
+function farPerch(x, y, s) {
+  for (let i = 0; i < 10; i++) { const c = pickPerch(s), sp = perchSpot(c, s); if (sp && Math.hypot(sp.x - x, sp.y - y) > 300) return c; }
+  return { el: null, kind: "bottom", fx: x > W / 2 ? 0.08 : 0.92 };
+}
 function roamTarget(a, s, tm, dt) {
   if (!roam.mode) { roam.mode = "rest"; roam.perch = { fixed: true, x: a.x, y: a.y }; roam.until = tm + rand(6000, 12000); }
   if (roam.mode === "rest") {
     const p = roam.perch ? perchSpot(roam.perch, s) : null;
     if (p && tm < roam.until) return { x: p.x, y: p.y, perched: true };
     roam.mode = "fly"; roam.cx = a.x; roam.cy = a.y; roam.wx = a.x; roam.wy = a.y;
-    roam.legs = Math.random() < 0.35 ? 1 : 0;
-    if (roam.legs) { roam.perch = null; nextSpot(s); } else roam.perch = pickPerch(s);
+    roam.legs = !fled && Math.random() < 0.35 ? 1 : 0;
+    if (roam.legs) { roam.perch = null; nextSpot(s); } else roam.perch = fled ? farPerch(fled.x, fled.y, s) : pickPerch(s);
   }
   let goal = { x: roam.wx, y: roam.wy };
   if (roam.legs <= 0 && roam.perch) goal = perchSpot(roam.perch, s) || goal;
-  const dx = goal.x - roam.cx, dy = goal.y - roam.cy, d = Math.hypot(dx, dy) || 1, step = Math.min(d, CRUISE * dt);
+  const dx = goal.x - roam.cx, dy = goal.y - roam.cy, d = Math.hypot(dx, dy) || 1, step = Math.min(d, CRUISE * (fled ? 2 : 1) * dt);
   roam.cx += (dx / d) * step; roam.cy += (dy / d) * step;
   if (d < 5) {
     if (roam.legs <= 0) { roam.mode = "rest"; roam.until = tm + rand(8000, 16000); }
@@ -308,7 +315,8 @@ function frame(tm) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.033, (tm - last) / 1000); last = tm;
   if (popupOpen()) { if (drawn) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); drawn = ""; } onBird = hold = false; setCursor(false); return; }
-  const s = SIZE, idle = !ptr.seen || tm - ptr.last > IDLE;
+  if (fled && tm > fled.until) fled = null;
+  const s = SIZE, idle = !!fled || !ptr.seen || tm - ptr.last > IDLE;   // (while fleeing the cat, they ignore the pointer)
   const clampX = x => Math.max(s, Math.min(W - s * 1.2, x)), ground = H - safeBottom - s * 0.45;
   const a = birds[0], b = birds[1];
   // a landed bird waits while the pointer moves slowly near it, so it can be reached
@@ -400,19 +408,17 @@ if (back && back.away) {
   if (!fine && !back.ground) Object.assign(roam, { mode: "rest", perch: { fixed: true, x: birds[0].x, y: birds[0].y }, until: now() + rand(800, 1600) });
 }
 
-// The footer cat (critters.js) can see where the birds are, and startle them: when it swats, they chirp and flutter
-// away, and if they were resting they fly to a perch well away from it.
+// The footer cat (critters.js) can see where the birds are, and startle them: when it swats, they chirp and fly off
+// fast to a perch well away from it, and stay away for a few seconds even if the pointer is still beside the cat.
 window.ttBirds = {
   where: () => (on && !gone && !shoo && !document.hidden ? birds.map(b => ({ x: b.x, y: b.y })) : []),
   scare(x, y) {
     if (!on || gone || shoo) return;
     for (const b of birds) { b.chirp = 0.7; b.vy -= 420; b.vx += (b.x < x ? -1 : 1) * 300; }
-    hold = false;
-    if (!ptr.seen || now() - ptr.last > IDLE) {
-      let far = null;
-      for (let i = 0; i < 8 && !far; i++) { const c = pickPerch(SIZE), sp = perchSpot(c, SIZE); if (sp && Math.hypot(sp.x - x, sp.y - y) > 220) far = c; }
-      Object.assign(roam, { mode: "fly", cx: birds[0].x, cy: birds[0].y, wx: birds[0].x, wy: birds[0].y, legs: 0, perch: far || { el: null, kind: "bottom", fx: x > W / 2 ? 0.1 : 0.9 } });
-    }
+    hold = false; fled = { x, y, until: now() + FLEE };
+    const a = birds[0], away = a.x < x ? -1 : 1;
+    Object.assign(roam, { mode: "fly", cx: a.x, cy: a.y, legs: 0, perch: farPerch(x, y, SIZE),
+      wx: Math.max(SIZE * 1.5, Math.min(W - SIZE * 1.5, a.x + away * 320)), wy: Math.max(SIZE * 2, a.y - 240) });   // (up and away, if the perch goes)
   },
 };
 // a dog has hopped onto a card: birds perched on that card move to another perch

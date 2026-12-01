@@ -2,7 +2,7 @@
    - A cat sleeps curled up on top of the footer, breathing slowly, with the odd "z" floating up. When you scroll down to
      the footer it wakes: sits up, yawns, flicks its tail and blinks, then curls back up to sleep. It wakes again the next
      time you come back down. Its coat is picked at random each page. If the birds come too close, it springs up, turns
-     to them and swats a few times; they flutter off (birds.js, window.ttBirds), and it curls back up after a moment.
+     to them and swats a few times; they fly off and keep away for a while (birds.js, window.ttBirds), and it curls back up.
      It needs a few seconds before it'll swat again.
    - In December (by the visitor's own date), gentle snow falls over the top of the home page.
    - Drawn on a see-through layer that clicks pass through. They follow the birds' switch ("Hide the animals",
@@ -101,7 +101,7 @@ function drawCat(tm, dt) {
   } else if (e >= 5.4) { cat.t0 = null; cat.face = -1; }
   cat.blinkT -= dt; if (cat.blinkT <= 0) { cat.blink = 0.14; cat.blinkT = rand(1.5, 3.5); } cat.blink = Math.max(0, cat.blink - dt);
   const X = r.right - Math.min(150, W * 0.2), Y = r.top;
-  // birds too close: it springs up, turns to them and swats; they flutter off, and after a moment it settles back down
+  // birds too close: it springs up, turns to them and swats; they fly off, and after a moment it settles back down
   const head = { x: X, y: Y - c * 0.9 };
   const dist = b => Math.hypot(b.x - head.x, b.y - head.y);
   const near = (window.ttBirds && on ? window.ttBirds.where() : []).filter(b => dist(b) < c * 3.2).sort((a, b) => dist(a) - dist(b));
