@@ -427,6 +427,63 @@ async function clean(p, what) {
   await ctx.close();
 }
 
+// ---------- fetch: a click on empty space throws a ball, and a dog fetches it ----------
+{
+  // a spot on the screen with nothing under it: no words, nothing clickable, no pictures
+  const emptySpot = p => p.evaluate(() => {
+    for (let y = 160; y < innerHeight - 120; y += 23) for (let x = 6; x < innerWidth - 6; x += 29) {
+      const el = document.elementFromPoint(x, y);
+      if (!el || el.closest("a, button, input, select, textarea, label, summary, img, svg, picture, canvas, dialog, [tabindex]:not([tabindex='-1'])") || getComputedStyle(el).cursor === "pointer") continue;
+      const c = document.caretRangeFromPoint(x, y);
+      if (c && c.startContainer.nodeType === 3) { const r = document.createRange(), n = c.startContainer, i = Math.min(c.startOffset, n.length - 1); if (i >= 0) { r.setStart(n, Math.max(0, i - 1)); r.setEnd(n, Math.min(n.length, i + 1)); if ([...r.getClientRects()].some(q => x >= q.left - 8 && x <= q.right + 8 && y >= q.top - 6 && y <= q.bottom + 6)) continue; } }
+      return { x, y };
+    }
+    return null;
+  });
+  const fetchIs = p => p.evaluate(() => document.querySelector("canvas.dogs").dataset.fetch || "");
+  const until = async (p, test, ms) => { const seen = []; for (let t = 0; t < ms; t += 100) { const s = await fetchIs(p); seen.push(s); if (test(s)) return seen; await wait(p, 100); } return seen; };
+  const { ctx, p } = await newPage(browser, { phone: false, birds: true });
+  await p.goto(B + "privacy/"); await wait(p, 700);
+  const words = await p.locator("main p").first().boundingBox();
+  await p.mouse.click(words.x + 12, words.y + 8); await wait(p, 600);
+  ok(await fetchIs(p) === "", "clicking on words doesn't throw anything (people click there to select)");
+  const at = await emptySpot(p);
+  ok(!!at, "found an empty spot to click");
+  await p.mouse.click(at.x, at.y);
+  let seen = await until(p, s => s === "run", 2000);
+  ok(seen.includes("run"), "a click on an empty spot throws a ball, and a dog runs out for it");
+  seen = await until(p, s => s === "proud" || s === "off", 12000);
+  ok(seen.includes("grab") || seen.includes("proud") || seen.includes("off"), "it picks the ball up");
+  await p.mouse.click(at.x, at.y); await wait(p, 200);
+  ok(["proud", "off"].includes(await fetchIs(p)), "a click while it's out fetching doesn't start another");
+  seen = await until(p, s => s === "", 15000);
+  const bottom = await p.evaluate(() => { const c = document.querySelector("canvas.dogs"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 3; i < d.length; i += 8) if (d[i]) k++; return k; });
+  ok(seen[seen.length - 1] === "" && bottom === 0, "and trots back off the screen with it");
+  await p.locator("[data-birds-opt] button").click(); await wait(p, 300);
+  await p.mouse.click(at.x, at.y); await wait(p, 800);
+  ok(await fetchIs(p) === "", "with the animals hidden, there's no fetch");
+  ok(!p.errs.length && !(await overflow(p)), "fetch: no errors" + errors(p));
+  await ctx.close();
+}
+{
+  const { ctx, p } = await newPage(browser, { birds: true });
+  await p.goto(B + "privacy/"); await wait(p, 700);
+  const at = await p.evaluate(() => {
+    for (let y = 160; y < innerHeight - 120; y += 17) for (let x = 3; x < innerWidth - 3; x += 7) {
+      const el = document.elementFromPoint(x, y);
+      if (!el || el.closest("a, button, input, img, svg, canvas, label") || getComputedStyle(el).cursor === "pointer") continue;
+      const c = document.caretRangeFromPoint(x, y);
+      if (c && c.startContainer.nodeType === 3) { const r = document.createRange(), n = c.startContainer, i = Math.min(c.startOffset, n.length - 1); if (i >= 0) { r.setStart(n, Math.max(0, i - 1)); r.setEnd(n, Math.min(n.length, i + 1)); if ([...r.getClientRects()].some(q => x >= q.left - 8 && x <= q.right + 8 && y >= q.top - 6 && y <= q.bottom + 6)) continue; } }
+      return { x, y };
+    }
+    return null;
+  });
+  await p.touchscreen.tap(at.x, at.y);
+  let s = ""; for (let t = 0; t < 2000 && s !== "run"; t += 100) { s = await p.evaluate(() => document.querySelector("canvas.dogs").dataset.fetch || ""); if (s !== "run") await wait(p, 100); }
+  ok(s === "run" && !(await overflow(p)) && !p.errs.length, "on a phone, a tap on an empty spot throws the ball too" + errors(p));
+  await ctx.close();
+}
+
 // ---------- more critters: December hats and snow, the goal-bar dog, the footer cat, and a calm page ----------
 {
   const count = (p, sel, box, test, step = 2) => p.evaluate(([sel, b, test, step]) => { const c = document.querySelector(sel); if (!c) return -1; const r = devicePixelRatio, d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0;

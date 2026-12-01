@@ -13,6 +13,10 @@
    - Walking, a dog leaves tiny paw prints along the top of the card, which fade away.
    - The shelter goal bars: as one comes into view it fills up from empty, with a little dog running along at the
      end of it, which then sits and wags at its spot before fading. With the animals hidden, the bars are just full.
+   - Fetch: a click or tap on an empty spot (not a link, button, form box or photo, not on words, and not while a menu,
+     a pop-up or the on-page editing is open) throws a red ball. It bounces down to the bottom of the screen, and a dog
+     (a new one each time) runs in from the nearer side, picks it up, wags, and trots back off with it. One ball at a
+     time: clicks while a dog is out fetching do nothing.
    - Not on Caring for Yourself, which stays calm. */
 (() => {
 if ((window.SITE || {}).scope === "care-for-yourself") return;
@@ -26,8 +30,11 @@ const cv = document.createElement("canvas");
 cv.className = "dogs"; cv.setAttribute("aria-hidden", "true");
 document.body.appendChild(cv);
 const ctx = cv.getContext("2d");
-let W = 0, H = 0, dpr = 1;
-function resize() { dpr = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+let W = 0, H = 0, dpr = 1, safeBottom = 0;
+const probe = document.createElement("div");   // measures the phone's home-bar gap at the bottom of the screen
+probe.style.cssText = "position:fixed;left:0;bottom:0;width:1px;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none";
+document.body.appendChild(probe);
+function resize() { dpr = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight; safeBottom = probe.offsetHeight || 0; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
 resize(); addEventListener("resize", resize);
 const now = () => performance.now();
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -90,7 +97,7 @@ function drawDog(d, X, Y, tm) {
   ctx.translate(X, Y + d.hopY); ctx.scale(d.faceS, 1); ctx.globalAlpha = d.alpha; ctx.lineJoin = "round";
 
   // the tail, behind everything
-  const happy = d.mode === "sit" ? 1 : 0.45, wag = Math.sin(tm / 1000 * (d.mode === "sit" ? 15 : 7)) * (d.mode === "sit" ? 0.55 : 0.25);
+  const glad = d.mode === "sit" || d.wag, happy = glad ? 1 : 0.45, wag = Math.sin(tm / 1000 * (glad ? 15 : 7)) * (glad ? 0.55 : 0.25);
   const tb = { x: hip.x - dir.x * B * 0.42, y: hip.y - dir.y * B * 0.42 };
   let back = Math.atan2(-dir.y, -dir.x); if (back < 0) back += Math.PI * 2;   // pointing backward along the body
   const a = lerp(back + 0.95, Math.PI + 0.25) + wag * happy;                  // up and back standing; along the card sitting
@@ -153,6 +160,11 @@ function drawDog(d, X, Y, tm) {
   if (g.ears === "half") { ctx.beginPath(); ctx.moveTo(hc.x - hr * 0.33, hc.y - hr * 0.98); ctx.lineTo(hc.x - hr * 0.22, hc.y - hr * 1.15); ctx.lineTo(hc.x + hr * 0.2, hc.y - hr * 0.86); ctx.closePath(); fillLine(mix(g.ear, -0.12), line, lw * 0.8); }
   ctx.restore();
   ctx.restore();
+  // where its mouth is on the screen (a fetched ball goes there)
+  const px = sx + srx * 0.5 - hc.x, py = sy + sry * 0.8 - hc.y, cs = Math.cos(d.tilt), sn2 = Math.sin(d.tilt);
+  const mx = hc.x + px * cs - py * sn2, my = hc.y + px * sn2 + py * cs;
+  d.mouth = { x: X + d.faceS * mx, y: Y + d.hopY + my };
+  if (d.mode === "run") d.reach = mx;
 }
 
 // ---------- each card's dog ----------
@@ -173,7 +185,7 @@ function spawn(card, autoLeave) {
   kick();
 }
 function gone(card) { dogs.delete(card); card.removeAttribute("data-dog-on"); }
-function clearAll() { for (const card of [...dogs.keys()]) gone(card); prints.length = 0; }
+function clearAll() { for (const card of [...dogs.keys()]) gone(card); prints.length = 0; ball = null; fetcher = null; }
 function stay(card) { const d = dogs.get(card); if (!d) return false; d.leaveAt = 0; if (d.mode === "leave" || d.mode === "walkoff") { d.mode = "walk"; d.tx = d.x; } return true; }
 
 // a mouse resting on a dog card (the cards come and go as lists load, so this watches the whole page)
@@ -263,6 +275,121 @@ const runningBars = () => [...bars.values()].some(b => b.state === "running");
 watchBars(document);
 new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && watchBars(n)))).observe(document.body, { childList: true, subtree: true });
 
+// ---------- fetch ----------
+const R = fine ? 7 : 6, GRAV = 1500;
+let ball = null, fetcher = null;
+const groundY = () => H - safeBottom;   // the bottom edge of the screen
+// only empty space throws: not anything clickable, not a photo, and not on words (people click those to select them)
+const NOT_EMPTY = 'a, button, input, select, textarea, label, summary, details, video, audio, iframe, img, svg, picture, canvas, dialog, [role="button"], [role="link"], [role="switch"], [tabindex]:not([tabindex="-1"]), [contenteditable], .editfabs';
+function overWords(x, y) {
+  let node = null, off = 0;
+  if (document.caretPositionFromPoint) { const c = document.caretPositionFromPoint(x, y); if (c) { node = c.offsetNode; off = c.offset; } }
+  else if (document.caretRangeFromPoint) { const c = document.caretRangeFromPoint(x, y); if (c) { node = c.startContainer; off = c.startOffset; } }
+  if (!node || node.nodeType !== 3) return false;
+  const range = document.createRange();
+  for (const i of [off - 1, off]) {
+    if (i < 0 || i >= node.length) continue;
+    range.setStart(node, i); range.setEnd(node, i + 1);
+    for (const q of range.getClientRects()) if (x >= q.left - 3 && x <= q.right + 3 && y >= q.top - 2 && y <= q.bottom + 2) return true;
+  }
+  return false;
+}
+function emptySpot(e) {
+  const t = e.target;
+  if (!(t instanceof Element) || t.closest(NOT_EMPTY) || getComputedStyle(t).cursor === "pointer") return false;   // (anything else made clickable)
+  if (document.querySelector("#menu.open, #editmenu:not([hidden])")) return false;          // that click is closing a menu
+  if (document.body.classList.contains("penmode") || document.body.classList.contains("ppmode")) return false;   // editing on the page
+  const sel = getSelection(); if (sel && !sel.isCollapsed) return false;                   // selecting words
+  return !overWords(e.clientX, e.clientY);
+}
+document.addEventListener("click", e => {   // (before the page's own click handlers, so an open menu is still open)
+  if (!on || ball || fetcher || e.button !== 0 || e.detail > 1 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || popupOpen() || document.hidden) return;
+  if (emptySpot(e)) throwBall(e.clientX, e.clientY);
+}, true);
+function throwBall(x, y) {
+  const toward = x < W * 0.25 ? 1 : x > W * 0.75 ? -1 : Math.random() < 0.5 ? -1 : 1;
+  ball = { x, y: Math.min(y, groundY() - R), vx: toward * rand(170, 320), vy: -rand(260, 460), rot: 0, state: "air" };
+  if (ball.y >= groundY() - R - 2) callFetcher();
+  kick();
+}
+function callFetcher() {                       // the ball's down: a dog runs in from the nearer side
+  if (fetcher) return;
+  const g = newDog(), u = (fine ? 26 : 22) * g.size, fromLeft = ball.x < W / 2;
+  fetcher = { g, u, x: fromLeft ? -u * 1.8 : W + u * 1.8, face: fromLeft ? 1 : -1, faceS: fromLeft ? 1 : -1, mode: "run", p: 0, sit: 0, ph: 0, moving: 1, hopY: 0, alpha: 1,
+    tilt: 0, blink: 0, blinkT: rand(1, 3), tongue: 1, wag: false };
+}
+function stepBall(dt) {
+  const b = ball, gr = groundY() - R;
+  if (b.state === "air") {                     // flies, falls and bounces
+    b.vy += GRAV * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+    if (b.y >= gr) { b.y = gr; callFetcher(); if (b.vy > 140) { b.vy = -b.vy * 0.5; b.vx *= 0.85; } else { b.vy = 0; b.state = "roll"; } }
+  } else if (b.state === "roll") {             // then rolls to a stop along the bottom
+    b.y = gr; const f = 240 * dt; b.vx = Math.abs(b.vx) <= f ? 0 : b.vx - Math.sign(b.vx) * f; b.x += b.vx * dt;
+    if (!b.vx) b.state = "rest";
+  } else if (b.state === "rest") b.y = gr;
+  if (b.state === "air" || b.state === "roll") {
+    if (b.x < R) { b.x = R; b.vx = Math.abs(b.vx) * 0.6; }
+    if (b.x > W - R) { b.x = W - R; b.vx = -Math.abs(b.vx) * 0.6; }
+    b.rot += b.vx * dt / R;
+  }
+}
+function stepFetcher(dt) {
+  const d = fetcher, k = { short: 0, mid: 1, long: 2 }[d.g.legs], run = d.u * [6, 7.5, 9][k], trot = d.u * [3.4, 4, 4.6][k];
+  d.blinkT -= dt; if (d.blinkT <= 0) { d.blink = 0.13; d.blinkT = rand(2, 4.5); } d.blink = Math.max(0, d.blink - dt);
+  const walk = (dx, speed) => { const st = Math.min(Math.abs(dx), speed * dt); d.x += Math.sign(dx) * st; d.ph += st / (d.u * 0.32); d.moving = st > 0.05 ? Math.min(1, d.moving + dt * 8) : Math.max(0, d.moving - dt * 8); };
+  if (d.mode === "run") {                      // runs to the ball, following it while it still rolls
+    const reach = d.reach || d.u * 1.1;
+    if (Math.sign(ball.x - d.x) !== d.face && Math.abs(ball.x - d.x) > d.u * 0.6) d.face = -d.face;   // it rolled past
+    const dx = ball.x - d.face * reach - d.x;
+    walk(dx, Math.abs(dx) < d.u * 2 ? trot : run);
+    const still = ball.state === "rest" || (ball.state === "roll" && Math.abs(ball.vx) < 40);
+    if (Math.abs(dx) < 2 && still) { d.mode = "grab"; d.p = 0; ball.state = "lift"; ball.from = { x: ball.x, y: ball.y }; }
+  } else if (d.mode === "grab") {              // head down, picks it up, head up
+    d.p += dt; d.moving = Math.max(0, d.moving - dt * 8); d.tongue = Math.max(0, d.tongue - dt * 8);
+    d.tilt = d.p < 0.28 ? 0.7 * d.p / 0.28 : d.p < 0.42 ? 0.7 : 0.7 - 0.85 * Math.min(1, (d.p - 0.42) / 0.3);
+    if (d.p > 0.75) { d.mode = "proud"; d.p = 0; d.wag = true; }
+  } else if (d.mode === "proud") {             // a happy wag
+    d.p += dt;
+    if (d.p > 0.7) { d.face = d.x < W / 2 ? -1 : 1; d.mode = "off"; }
+  } else if (d.mode === "off") {               // and trots off with it, the nearer way
+    walk(d.face * d.u * 10, trot);
+    if (d.x < -d.u * 3 || d.x > W + d.u * 3) { fetcher = null; ball = null; return; }
+  }
+  d.faceS += (d.face - d.faceS) * Math.min(1, dt * 12); if (Math.abs(d.faceS) < 0.1) d.faceS = d.face * 0.1;
+}
+function drawBall(x, y, r, rot) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fillStyle = "#E0393E"; ctx.fill();
+  ctx.save(); ctx.clip(); ctx.rotate(rot); ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = r * 0.2; ctx.lineCap = "butt";   // the seam, turning as it rolls
+  ctx.beginPath(); ctx.arc(-r * 1.2, 0, r * 0.85, -0.95, 0.95); ctx.stroke();
+  ctx.beginPath(); ctx.arc(r * 1.2, 0, r * 0.85, Math.PI - 0.95, Math.PI + 0.95); ctx.stroke();
+  ctx.restore();
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.lineWidth = Math.max(1, r * 0.17); ctx.strokeStyle = "#8E1E24"; ctx.stroke();
+  ctx.beginPath(); ctx.arc(-r * 0.36, -r * 0.4, r * 0.22, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,255,255,.8)"; ctx.fill();   // shine
+  ctx.restore();
+}
+function drawFetch(dt, tm) {
+  if (ball) stepBall(dt);
+  if (fetcher) stepFetcher(dt);
+  if (!ball && !fetcher) return;
+  const gy = groundY(), loose = ball && ball.state !== "lift" && ball.state !== "held";
+  if (loose) {                                 // its shadow on the bottom edge, then the ball
+    const up = Math.max(0, gy - R - ball.y), k = Math.max(0.25, 1 - up / 400);
+    ctx.globalAlpha = 0.22 * k; ctx.fillStyle = "#191333"; ctx.beginPath(); ctx.ellipse(ball.x, gy - 1, R * 1.1 * k, R * 0.3 * k, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+    drawBall(ball.x, ball.y, R, ball.rot);
+  }
+  if (fetcher) drawDog(fetcher, fetcher.x, gy, tm);
+  if (ball && fetcher && !loose && fetcher.mouth) {   // up into its mouth, then carried
+    let x = fetcher.mouth.x, y = fetcher.mouth.y;
+    if (ball.state === "lift") {
+      const k = fetcher.mode === "grab" ? Math.max(0, Math.min(1, (fetcher.p - 0.22) / 0.16)) : 1;
+      x = ball.from.x + (x - ball.from.x) * k; y = ball.from.y + (y - ball.from.y) * k;
+      if (k >= 1) ball.state = "held";
+    }
+    drawBall(x, y, R * 0.95, ball.rot);
+  }
+}
+
 // ---------- moving them ----------
 let last = now(), running = false;
 function step(d, w, dt, tm) {
@@ -312,7 +439,9 @@ function frame(tm) {
   }
   drawPrints(tm);
   stepBars(dt, tm);
-  if ((dogs.size || prints.length || runningBars()) && on) requestAnimationFrame(frame); else { running = false; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); }
+  drawFetch(dt, tm);
+  if (ball || fetcher) cv.dataset.fetch = fetcher ? fetcher.mode : "thrown"; else delete cv.dataset.fetch;   // what a fetch is up to (handy when checking)
+  if ((dogs.size || prints.length || runningBars() || ball || fetcher) && on) requestAnimationFrame(frame); else { running = false; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); }
 }
-function kick() { if (!running && (dogs.size || runningBars()) && on) { running = true; last = now(); requestAnimationFrame(frame); } }
+function kick() { if (!running && (dogs.size || runningBars() || ball || fetcher) && on) { running = true; last = now(); requestAnimationFrame(frame); } }
 })();
