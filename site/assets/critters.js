@@ -4,7 +4,10 @@
      time you come back down. Its coat is picked at random each page. If the birds come too close, it springs up, turns
      to them and swats a few times; they fly off and keep away for a while (birds.js, window.ttBirds), and it curls back up.
      It needs a few seconds before it'll swat again.
-   - In December (by the visitor's own date), gentle snow falls over the top of the home page.
+   - In December (by the visitor's own date): gentle snow falls over the top of the home page; the cat naps curled up
+     in an open gift box and wears a Santa hat when it sits up; a string of colored lights twinkles along the bottom of
+     the menu bar (with the animals, so "Hide the animals" takes them down too); and the shelter goal bars get candy
+     cane stripes (html.tt-december, in site.css).
    - Drawn on a see-through layer that clicks pass through. They follow the birds' switch ("Hide the animals",
      localStorage "tt-birds", and "tt-animals" when it changes), are off for anyone whose device asks for less motion,
      pause while a pop-up window is open, and aren't on Caring for Yourself, which stays calm. */
@@ -15,7 +18,9 @@ const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)
 let on = !reduce;
 try { const v = localStorage.getItem("tt-birds"); if (v) on = v === "on"; } catch {}
 const footer = document.querySelector("body > footer");
-const snowy = new Date().getMonth() === 11 && S.scope === "home";
+const december = new Date().getMonth() === 11;
+const snowy = december && S.scope === "home";
+if (december) document.documentElement.classList.add("tt-december");   // candy cane goal bars (site.css)
 const hero = snowy ? document.querySelector("main .hero") || document.querySelector("main > *") : null;
 if (!footer && !snowy) return;
 
@@ -87,6 +92,28 @@ function sitting(c, yawn, swish, blink, swipe) {
   for (const dy of [-0.02, 0.04]) { ctx.beginPath(); ctx.moveTo(c * 0.66, -c * 1.2 + dy * c); ctx.lineTo(c * 0.98, -c * 1.24 + dy * c * 2); ctx.stroke(); }   // whiskers
   ctx.strokeStyle = line; ctx.lineWidth = lw;
 }
+// December: an open gift box to nap in, and a Santa hat when it sits up
+const BOX = pick([{ box: "#D7383E", ribbon: "#F2C14E" }, { box: "#2E8B57", ribbon: "#F4F1EA" }, { box: "#3466C2", ribbon: "#F2C14E" }]);
+function boxBack(c) {                                   // the inside of the box, behind the cat
+  ctx.beginPath(); ctx.moveTo(-c * 1.08, -c * 0.3); ctx.lineTo(-c * 0.94, -c * 0.44); ctx.lineTo(c * 1.14, -c * 0.44); ctx.lineTo(c * 1.04, -c * 0.3); ctx.closePath();
+  ctx.fillStyle = mix(BOX.box, -0.35); ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = line; ctx.stroke();
+}
+function boxFront(c) {                                  // the front of the box, with its ribbon and bow
+  ctx.fillStyle = BOX.box; ctx.fillRect(-c * 1.08, -c * 0.3, c * 2.12, c * 0.3);
+  ctx.fillStyle = BOX.ribbon; ctx.fillRect(-c * 0.1, -c * 0.3, c * 0.2, c * 0.3);
+  ctx.lineWidth = lw; ctx.strokeStyle = line; ctx.strokeRect(-c * 1.08, -c * 0.3, c * 2.12, c * 0.3);
+  for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(sx * c * 0.17, -c * 0.36, c * 0.17, c * 0.1, sx * 0.45, 0, Math.PI * 2); ctx.fillStyle = BOX.ribbon; ctx.fill(); ctx.stroke(); }
+  ctx.beginPath(); ctx.arc(0, -c * 0.32, c * 0.07, 0, Math.PI * 2); ctx.fillStyle = BOX.ribbon; ctx.fill(); ctx.stroke();
+}
+function catHat(c) {                                    // on the sitting cat's head, slouched back
+  ctx.beginPath(); ctx.moveTo(c * 0.0, -c * 1.5); ctx.quadraticCurveTo(c * 0.1, -c * 2.0, -c * 0.32, -c * 2.08);
+  ctx.quadraticCurveTo(c * 0.35, -c * 1.95, c * 0.64, -c * 1.56); ctx.closePath();
+  ctx.fillStyle = "#D9363E"; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = "#8E1E24"; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(c * 0.0, -c * 1.5); ctx.lineTo(c * 0.64, -c * 1.56); ctx.lineCap = "round";
+  ctx.strokeStyle = "#B9B4AC"; ctx.lineWidth = c * 0.16 + lw * 2; ctx.stroke(); ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = c * 0.16; ctx.stroke();
+  ctx.beginPath(); ctx.arc(-c * 0.32, -c * 2.08, c * 0.11, 0, Math.PI * 2); ctx.fillStyle = "#FFFFFF"; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = "#B9B4AC"; ctx.stroke();
+  ctx.strokeStyle = line; ctx.lineWidth = lw;
+}
 function drawCat(tm, dt) {
   const r = footer.getBoundingClientRect();
   if (r.top > H + 10) { cat.ready = true; cat.t0 = null; return false; }   // out of sight: it'll wake next time you come down
@@ -118,10 +145,14 @@ function drawCat(tm, dt) {
     if (b >= 1.6) { cat.bat0 = null; cat.cool = tm + 4000; cat.t0 = tm - 3400; cat.ready = false; }   // watches a moment, then curls up
   }
   cv.dataset.cat = cat.bat0 !== null ? "batting" : w > 0 ? "awake" : "asleep";   // what it's doing (handy when checking)
+  if (december) cv.dataset.box = "1";
   lw = Math.max(1, c * 0.06);
   ctx.save(); ctx.translate(X, Y); ctx.scale(cat.face, 1); ctx.lineJoin = "round"; ctx.strokeStyle = line; ctx.lineWidth = lw;
+  if (december) boxBack(c);
   if (w < 1) { ctx.globalAlpha = 1 - w; curled(c, 1 + Math.sin(tm / 1000 * 2.2) * 0.04); }
-  if (w > 0) { ctx.globalAlpha = w; sitting(c, yawn, swish, cat.blink, swipe); }
+  if (w > 0) { ctx.globalAlpha = w; sitting(c, yawn, swish, cat.blink, swipe); if (december) catHat(c); }
+  ctx.globalAlpha = 1; ctx.strokeStyle = line;
+  if (december) boxFront(c);
   ctx.restore();
   // sleepy z's, drifting up from its head
   if (w === 0) { cat.zT -= dt; if (cat.zT <= 0) { cat.zT = 1.8; cat.zs.push({ x: X - c * 0.8, y: Y - c * 0.9, born: tm }); } }
@@ -152,6 +183,17 @@ function drawSnow(tm, dt) {
   return true;
 }
 
+// ---------- December: colored lights along the bottom of the menu bar (they twinkle in site.css) ----------
+const menuBar = document.querySelector("body > header");
+let lights = null;
+function hangLights() {
+  if (!december || !menuBar || !on) { if (lights) { lights.remove(); lights = null; } return; }
+  if (!lights) { lights = document.createElement("div"); lights.className = "xlights"; lights.setAttribute("aria-hidden", "true"); menuBar.appendChild(lights); }
+  const n = Math.ceil(menuBar.clientWidth / 34) + 1;
+  if (lights.childElementCount !== n) lights.innerHTML = Array.from({ length: n }, (_, i) => `<span class="b${i % 5}" style="left:${i * 34 + 17}px;animation-delay:${-(Math.random() * 3).toFixed(2)}s"></span>`).join("");
+}
+hangLights();
+
 // ---------- each frame (only while the footer or the snow is in sight) ----------
 let last = now(), running = false;
 function frame(tm) {
@@ -166,9 +208,9 @@ function frame(tm) {
 }
 function kick() { if (!running && on && !document.hidden) { running = true; last = now(); requestAnimationFrame(frame); } }
 addEventListener("scroll", kick, { passive: true });
-addEventListener("resize", () => { resize(); kick(); });
+addEventListener("resize", () => { resize(); hangLights(); kick(); });
 document.addEventListener("visibilitychange", kick);
 document.addEventListener("close", kick, true);   // a pop-up closing
-addEventListener("tt-animals", e => { on = !!(e.detail && e.detail.on); kick(); });
+addEventListener("tt-animals", e => { on = !!(e.detail && e.detail.on); hangLights(); kick(); });
 kick();
 })();

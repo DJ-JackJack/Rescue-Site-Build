@@ -103,6 +103,7 @@ The games on the Animal Guardian Alliance page (`site/assets/games.js`): Go on G
 - A card with a dog on it gets `data-dog-on`; the birds don't perch there, and `dogs.js` sends `tt-dog` so birds perched on that card move.
 - Walking, a dog leaves tiny paw prints along the top of the card, which fade in under 2 seconds.
 - The shelter goal bars (`.goal .track .fill`): as one comes into view (60% showing) it fills up from empty over a second or two, with a little dog running along at the end of it, which then sits and wags before fading. With the animals hidden or less motion, `dogs.js` leaves the bars alone, so they're simply full to their number.
+- December, by the visitor's own date: every dog wears a Santa hat, a plush reindeer-antler headband or a red scarf, picked at random (the goal-bar dogs always wear the hat), and fetch throws a small wrapped present that the dog carries off by its bow. `canvas.dogs` gets `data-dress` (the last card dog's outfit) and `data-toy` (`present` or `ball`).
 - Fetch: a click or tap on an empty spot throws a red ball. It bounces down to the bottom of the screen, and a dog (a new mix each time) runs in from the nearer side, follows it if it's still rolling, picks it up, wags, and trots back off that way with it. It takes about 5 seconds. Only empty space counts: not links, buttons, form boxes, photos, anything else with a pointing-hand pointer, or words (people click those to select). Nothing is thrown while the menu, the Edit menu, a pop-up or the on-page photo or pencil editing is open, or with a modifier key held. One ball at a time: clicks while a dog is out do nothing. While checking, `canvas.dogs` has `data-fetch` set to `thrown`, `run`, `grab`, `proud` or `off`.
 - Tests start with them hidden, like the birds.
 
@@ -111,6 +112,7 @@ The games on the Animal Guardian Alliance page (`site/assets/games.js`): Go on G
 `site/assets/horse.js`, loaded only by the Willow Woods page (the script tag at the bottom of `site/pages/willow-woods.html`). When the page sits still for about 5 seconds (no mouse movement, scrolling, typing or touching), a horse gallops across the screen, slows to a stop in the middle, rears up on its hind legs pawing the air with a little whinny, comes back down with a puff of dust, and gallops off the other side. It takes about 7 seconds.
 
 - A new horse each time: bay, chestnut, black, dappled gray, palomino, buckskin or paint, sometimes with a white blaze, a star or white socks.
+- In December (by the visitor's own date) it's a reindeer instead: branching antlers, a pale shaggy neck, a white rump and short white tail, dark legs, and a red collar with jingle bells, kicking up snow instead of dust. `canvas.horse` gets `data-kind` (`horse` or `reindeer`).
 - It runs at a random height on the screen, below the menu bar and with room above it to rear, with a soft shadow under it.
 - Once one has been, someone has to move or scroll before another can come, and there are at least 30 seconds between horses.
 - Not while a pop-up or the menu is open, or while the page's photos or pencils are being edited; a pop-up opening sends it away.
@@ -119,7 +121,12 @@ The games on the Animal Guardian Alliance page (`site/assets/games.js`): Go on G
 ## The footer cat, December, and the calm page
 
 - `site/assets/critters.js`: a cat (coat picked at random each page) sleeps curled on top of the footer, breathing, with the odd "z". When the footer's top comes into view it wakes for about 5 seconds: sits up, yawns, flicks its tail, blinks, then curls back up. It wakes again the next time you scroll back down to it. If the birds come within a few inches of it, it springs up (even from a nap), turns to the closest one and swats at them for a second or so. They chirp and fly off fast to a perch well away from it (at least 300 px), and stay away for about 8 seconds, even if the pointer is still beside the cat. Then they go back to following the pointer as usual. It then sits a moment and curls back up, and waits about 4 seconds before it will swat again. The birds share where they are through `window.ttBirds` (`where()` and `scare(x, y)`, in `birds.js`). While checking, `canvas.critters` has `data-cat` set to `asleep`, `awake` or `batting`. Its own canvas (`canvas.critters`), under the birds.
-- December, by the visitor's own date: the twins wear Santa hats (`birds.js`), and gentle snow falls over the top section of the home page (`critters.js`). Both are gone again in January without any change.
+- December, by the visitor's own date (all of it is gone again in January without any change):
+  - the twins wear Santa hats (`birds.js`), and gentle snow falls over the top section of the home page (`critters.js`);
+  - a string of colored lights twinkles along the bottom of the menu bar on every page (`critters.js` adds `header .xlights`; the styles are in `site.css`). They come down with **Hide the animals**, and don't twinkle for reduced motion;
+  - the footer cat naps curled up in an open gift box, and wears a Santa hat when it sits up (`canvas.critters` gets `data-box`);
+  - the shelter goal bars get candy cane stripes (`critters.js` puts `tt-december` on the page; the stripes are in `site.css`). These stay even with the animals hidden, since they're not moving;
+  - the dogs dress up and fetch a present, and the Willow Woods horse is a reindeer (see those sections).
 - All of these follow **Hide the animals** and reduced motion, and pause while a pop-up is open.
 - Caring for Yourself (crisis lines, pet loss) stays calm: `birds.js`, `dogs.js` and `critters.js` all do nothing on that page (`SITE.scope` is `care-for-yourself`).
 

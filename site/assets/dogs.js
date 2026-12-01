@@ -17,6 +17,8 @@
      a pop-up or the on-page editing is open) throws a red ball. It bounces down to the bottom of the screen, and a dog
      (a new one each time) runs in from the nearer side, picks it up, wags, and trots back off with it. One ball at a
      time: clicks while a dog is out fetching do nothing.
+   - December (by the visitor's own date): every dog dresses up, in a Santa hat, a reindeer-antler headband or a red
+     scarf (the goal-bar dogs always wear the hat), and fetch throws a wrapped present instead of the ball.
    - Not on Caring for Yourself, which stays calm. */
 (() => {
 if ((window.SITE || {}).scope === "care-for-yourself") return;
@@ -42,6 +44,7 @@ const pick = list => list[Math.floor(Math.random() * list.length)];
 const rgb = hex => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 const mix = (hex, amt) => { const to = amt < 0 ? 0 : 255, p = Math.abs(amt); return "#" + rgb(hex).map(c => Math.round(c + (to - c) * p).toString(16).padStart(2, "0")).join(""); };
 const popupOpen = () => !!document.querySelector("dialog[open]");
+const december = new Date().getMonth() === 11;
 
 // ---------- a new dog, mixed at random ----------
 const COATS = [
@@ -63,6 +66,7 @@ function newDog() {
     coat: coat.c, coatName: coat.name,
     marks: coat.name === "white" ? pick(["none", "patches", "patches"]) : light ? pick(["none", "chest", "saddle", "patches", "socks"]) : coat.points ? pick(["none", "chest", "socks", "points", "points", "patches"]) : pick(["none", "chest", "socks", "patches"]),
     fluffy: Math.random() < 0.3,
+    dress: december ? pick(["hat", "hat", "antlers", "scarf"]) : null,   // dressed up for December
   };
   if (g.fluffy && g.tail !== "curl") g.tail = "plume";
   g.ear = mix(g.coat, -0.2); g.line = mix(g.coat, g.coatName === "black" ? -0.5 : -0.55);
@@ -84,6 +88,44 @@ function limb(x0, y0, x1, y1, w, color, line, lw) {
   ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.strokeStyle = color; ctx.lineWidth = w; ctx.stroke();
 }
 function ellipse(x, y, rx, ry, rot, fill, line, lw) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); if (line) fillLine(fill, line, lw); else { ctx.fillStyle = fill; ctx.fill(); } }
+// ---------- December outfits ----------
+function santaHat(hc, hr, lw) {                          // slouched back over the top of the head
+  const b1 = { x: hc.x - hr * 0.62, y: hc.y - hr * 0.6 }, b2 = { x: hc.x + hr * 0.5, y: hc.y - hr * 0.82 }, tip = { x: hc.x - hr * 1.0, y: hc.y - hr * 1.75 };
+  ctx.beginPath(); ctx.moveTo(b1.x, b1.y); ctx.quadraticCurveTo(hc.x - hr * 0.25, hc.y - hr * 1.55, tip.x, tip.y);
+  ctx.quadraticCurveTo(hc.x + hr * 0.2, hc.y - hr * 1.45, b2.x, b2.y); ctx.closePath(); fillLine("#D9363E", "#8E1E24", lw);
+  ctx.beginPath(); ctx.moveTo(b1.x, b1.y); ctx.lineTo(b2.x, b2.y); ctx.lineCap = "round";
+  ctx.strokeStyle = "#B9B4AC"; ctx.lineWidth = hr * 0.3 + lw * 2; ctx.stroke(); ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = hr * 0.3; ctx.stroke();   // the white band
+  ellipse(tip.x, tip.y, hr * 0.2, hr * 0.2, 0, "#FFFFFF", "#B9B4AC", lw);                                                              // the pompom
+}
+function antlers(hc, hr, lw) {                           // a plush antler headband
+  ctx.beginPath(); ctx.arc(hc.x, hc.y, hr * 0.97, -2.55, -0.75); ctx.lineCap = "round"; ctx.strokeStyle = "#3A2E2A"; ctx.lineWidth = hr * 0.14; ctx.stroke();
+  for (const [ax, ay, k] of [[-0.42, -0.86, 0.9], [0.18, -0.95, 1]]) {
+    const x0 = hc.x + ax * hr, y0 = hc.y + ay * hr, s = hr * k;
+    for (let pass = 0; pass < 2; pass++) {
+      ctx.strokeStyle = pass ? "#9A6B43" : "#4E3422"; ctx.lineWidth = s * 0.2 + (pass ? 0 : lw * 2);
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(x0 - s * 0.25, y0 - s * 0.45, x0 - s * 0.1, y0 - s * 0.85); ctx.stroke();       // the beam
+      ctx.lineWidth = s * 0.15 + (pass ? 0 : lw * 2);
+      ctx.beginPath(); ctx.moveTo(x0 - s * 0.16, y0 - s * 0.42); ctx.lineTo(x0 + s * 0.18, y0 - s * 0.6); ctx.stroke();                         // a tine
+      ctx.beginPath(); ctx.moveTo(x0 - s * 0.2, y0 - s * 0.62); ctx.lineTo(x0 - s * 0.45, y0 - s * 0.8); ctx.stroke();                          // and another
+    }
+  }
+}
+function scarf(d, sh, nk, B, u, line, lw) {              // a red scarf with white stripes, its end flapping as it trots
+  const c = { x: sh.x + (nk.x - sh.x) * 0.45, y: sh.y + (nk.y - sh.y) * 0.45 }, l = Math.hypot(nk.x - sh.x, nk.y - sh.y) || 1;
+  const px = -(nk.y - sh.y) / l, py = (nk.x - sh.x) / l, a = { x: c.x + px * B * 0.48, y: c.y + py * B * 0.48 }, b = { x: c.x - px * B * 0.48, y: c.y - py * B * 0.48 };
+  const back = a.x < b.x ? a : b, flap = Math.sin(d.ph * 1.3) * u * 0.06 * d.moving;
+  const end = { x: back.x - u * 0.42, y: back.y + u * 0.24 + flap };
+  for (let pass = 0; pass < 2; pass++) {
+    ctx.lineCap = "round"; ctx.strokeStyle = pass ? "#D7383E" : line;
+    ctx.lineWidth = u * 0.13 + (pass ? 0 : lw * 2);
+    ctx.beginPath(); ctx.moveTo(back.x, back.y); ctx.quadraticCurveTo(back.x - u * 0.2, back.y + u * 0.02 - flap, end.x, end.y); ctx.stroke();   // the end
+    ctx.lineWidth = u * 0.17 + (pass ? 0 : lw * 2);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();                                                                      // round the neck
+  }
+  ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = u * 0.045;
+  for (const t of [0.3, 0.7]) { const m = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }; ctx.beginPath(); ctx.moveTo(m.x - (nk.x - sh.x) / l * u * 0.07, m.y - (nk.y - sh.y) / l * u * 0.07); ctx.lineTo(m.x + (nk.x - sh.x) / l * u * 0.07, m.y + (nk.y - sh.y) / l * u * 0.07); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(end.x + u * 0.03, end.y - u * 0.06); ctx.lineTo(end.x + u * 0.08, end.y + u * 0.05); ctx.stroke();
+}
 function drawDog(d, X, Y, tm) {
   const g = d.g, u = d.u, lw = Math.max(1.1, u * 0.05);
   const L = g.len * u, B = g.chunk * u, leg = g.leg * u, hr = g.head * u, sn = g.snout * u, s = d.sit, mv = d.moving;
@@ -143,6 +185,7 @@ function drawDog(d, X, Y, tm) {
   // neck and head (a little tilt now and then while sitting)
   const hc = { x: sh.x + B * 0.18 + hr * 0.3, y: sh.y - B * 0.28 - hr * 0.62 - s * u * 0.03 };
   capsule(sh, { x: hc.x - hr * 0.3, y: hc.y + hr * 0.2 }, B * 0.42); fillLine(g.coat, line, lw);
+  if (g.dress === "scarf") scarf(d, sh, { x: hc.x - hr * 0.3, y: hc.y + hr * 0.2 }, B, u, line, lw);
   ctx.save(); ctx.translate(hc.x, hc.y); ctx.rotate(d.tilt); ctx.translate(-hc.x, -hc.y);
   if (g.ears === "up" || g.ears === "half") {
     ctx.beginPath(); ctx.moveTo(hc.x - hr * 0.55, hc.y - hr * 0.4); ctx.lineTo(hc.x - hr * 0.22, hc.y - hr * (g.ears === "up" ? 1.45 : 1.15)); ctx.lineTo(hc.x + hr * 0.15, hc.y - hr * 0.7); ctx.closePath(); fillLine(g.ear, line, lw);
@@ -158,6 +201,8 @@ function drawDog(d, X, Y, tm) {
   else { ellipse(hc.x + hr * 0.38, hc.y - hr * 0.12, hr * 0.12, hr * 0.13, 0, "#1A1A1A"); ellipse(hc.x + hr * 0.41, hc.y - hr * 0.16, hr * 0.04, hr * 0.04, 0, "#FFFFFF"); }
   if (g.ears === "flop") ellipse(hc.x - hr * 0.18, hc.y + hr * 0.12, hr * 0.3, hr * 0.62, 0.32, g.ear, line, lw);
   if (g.ears === "half") { ctx.beginPath(); ctx.moveTo(hc.x - hr * 0.33, hc.y - hr * 0.98); ctx.lineTo(hc.x - hr * 0.22, hc.y - hr * 1.15); ctx.lineTo(hc.x + hr * 0.2, hc.y - hr * 0.86); ctx.closePath(); fillLine(mix(g.ear, -0.12), line, lw * 0.8); }
+  if (g.dress === "hat") santaHat(hc, hr, lw);
+  if (g.dress === "antlers") antlers(hc, hr, lw);
   ctx.restore();
   ctx.restore();
   // where its mouth is on the screen (a fetched ball goes there)
@@ -180,6 +225,7 @@ function spawn(card, autoLeave) {
     mode: "hop", p: 0, sit: 0, ph: 0, moving: 0, hopY: 0, alpha: 0, tilt: 0, tiltT: rand(1, 3), blink: 0, blinkT: rand(1, 3), tongue: 0, tongueT: rand(0.5, 2.5),
     leaveAt: autoLeave ? now() + 5500 : 0 });
   lastSpawn = now();
+  if (g.dress) cv.dataset.dress = g.dress;   // what it's wearing (handy when checking)
   card.setAttribute("data-dog-on", "");
   dispatchEvent(new CustomEvent("tt-dog", { detail: { card } }));
   kick();
@@ -250,6 +296,7 @@ function runBar(track) {
   if (!b || b.state !== "waiting") return;
   if (!on || popupOpen()) { fill.style.width = b.target + "%"; bars.delete(fill); return; }
   const g = newDog();
+  if (december) g.dress = "hat";
   Object.assign(b, { state: "running", t0: now(), dur: 900 + b.target * 14,
     d: { g, u: Math.max(11, Math.min(15, track.getBoundingClientRect().height * 0.85)), x: 0, faceS: 1, face: 1, mode: "walk", p: 0, sit: 0, ph: 0, moving: 1, hopY: 0, alpha: 1, tilt: 0, tiltT: 9, blink: 0, blinkT: rand(1, 3), tongue: 0, tongueT: 9 } });
   kick();
@@ -277,6 +324,7 @@ new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.nodeType 
 
 // ---------- fetch ----------
 const R = fine ? 7 : 6, GRAV = 1500;
+const GIFTS = [{ box: "#D7383E", ribbon: "#F2C14E" }, { box: "#2E8B57", ribbon: "#F4F1EA" }, { box: "#3466C2", ribbon: "#F2C14E" }, { box: "#7A4FB0", ribbon: "#F4F1EA" }];
 let ball = null, fetcher = null;
 const groundY = () => H - safeBottom;   // the bottom edge of the screen
 // only empty space throws: not anything clickable, not a photo, and not on words (people click those to select them)
@@ -308,7 +356,8 @@ document.addEventListener("click", e => {   // (before the page's own click hand
 }, true);
 function throwBall(x, y) {
   const toward = x < W * 0.25 ? 1 : x > W * 0.75 ? -1 : Math.random() < 0.5 ? -1 : 1;
-  ball = { x, y: Math.min(y, groundY() - R), vx: toward * rand(170, 320), vy: -rand(260, 460), rot: 0, state: "air" };
+  ball = { x, y: Math.min(y, groundY() - R), vx: toward * rand(170, 320), vy: -rand(260, 460), rot: 0, state: "air", gift: december ? pick(GIFTS) : null };
+  cv.dataset.toy = ball.gift ? "present" : "ball";   // (handy when checking)
   if (ball.y >= groundY() - R - 2) callFetcher();
   kick();
 }
@@ -322,16 +371,17 @@ function stepBall(dt) {
   const b = ball, gr = groundY() - R;
   if (b.state === "air") {                     // flies, falls and bounces
     b.vy += GRAV * dt; b.x += b.vx * dt; b.y += b.vy * dt;
-    if (b.y >= gr) { b.y = gr; callFetcher(); if (b.vy > 140) { b.vy = -b.vy * 0.5; b.vx *= 0.85; } else { b.vy = 0; b.state = "roll"; } }
-  } else if (b.state === "roll") {             // then rolls to a stop along the bottom
-    b.y = gr; const f = 240 * dt; b.vx = Math.abs(b.vx) <= f ? 0 : b.vx - Math.sign(b.vx) * f; b.x += b.vx * dt;
+    if (b.y >= gr) { b.y = gr; callFetcher(); if (b.vy > 140) { b.vy = -b.vy * (b.gift ? 0.35 : 0.5); b.vx *= 0.85; } else { b.vy = 0; b.state = "roll"; } }
+  } else if (b.state === "roll") {             // then rolls (or a present slides) to a stop along the bottom
+    b.y = gr; const f = (b.gift ? 520 : 240) * dt; b.vx = Math.abs(b.vx) <= f ? 0 : b.vx - Math.sign(b.vx) * f; b.x += b.vx * dt;
     if (!b.vx) b.state = "rest";
   } else if (b.state === "rest") b.y = gr;
   if (b.state === "air" || b.state === "roll") {
     if (b.x < R) { b.x = R; b.vx = Math.abs(b.vx) * 0.6; }
     if (b.x > W - R) { b.x = W - R; b.vx = -Math.abs(b.vx) * 0.6; }
-    b.rot += b.vx * dt / R;
+    if (!b.gift || b.state === "air") b.rot += b.vx * dt / R;   // a ball rolls; a present tumbles in the air
   }
+  if (b.gift && b.state !== "air") { const sq = Math.round(b.rot / (Math.PI / 2)) * Math.PI / 2; b.rot += (sq - b.rot) * Math.min(1, dt * 14); }   // and lands flat
 }
 function stepFetcher(dt) {
   const d = fetcher, k = { short: 0, mid: 1, long: 2 }[d.g.legs], run = d.u * [6, 7.5, 9][k], trot = d.u * [3.4, 4, 4.6][k];
@@ -368,6 +418,16 @@ function drawBall(x, y, r, rot) {
   ctx.beginPath(); ctx.arc(-r * 0.36, -r * 0.4, r * 0.22, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,255,255,.8)"; ctx.fill();   // shine
   ctx.restore();
 }
+function drawGift(x, y, r, rot, g) {            // a little wrapped present with a bow on top
+  const s = r * 1.1, lw = Math.max(1, r * 0.16), rib = mix(g.ribbon, -0.45);
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.lineWidth = lw;
+  for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(sx * s * 0.42, -s * 1.12, s * 0.42, s * 0.26, sx * 0.5, 0, Math.PI * 2); ctx.fillStyle = g.ribbon; ctx.fill(); ctx.strokeStyle = rib; ctx.stroke(); }
+  ctx.fillStyle = g.box; ctx.fillRect(-s, -s, 2 * s, 2 * s);
+  ctx.fillStyle = g.ribbon; ctx.fillRect(-s * 0.2, -s, s * 0.4, 2 * s); ctx.fillRect(-s, -s * 0.2, 2 * s, s * 0.4);
+  ctx.strokeStyle = mix(g.box, -0.5); ctx.strokeRect(-s, -s, 2 * s, 2 * s);
+  ctx.beginPath(); ctx.arc(0, -s, s * 0.2, 0, Math.PI * 2); ctx.fillStyle = g.ribbon; ctx.fill(); ctx.strokeStyle = rib; ctx.stroke();
+  ctx.restore();
+}
 function drawFetch(dt, tm) {
   if (ball) stepBall(dt);
   if (fetcher) stepFetcher(dt);
@@ -376,17 +436,17 @@ function drawFetch(dt, tm) {
   if (loose) {                                 // its shadow on the bottom edge, then the ball
     const up = Math.max(0, gy - R - ball.y), k = Math.max(0.25, 1 - up / 400);
     ctx.globalAlpha = 0.22 * k; ctx.fillStyle = "#191333"; ctx.beginPath(); ctx.ellipse(ball.x, gy - 1, R * 1.1 * k, R * 0.3 * k, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
-    drawBall(ball.x, ball.y, R, ball.rot);
+    if (ball.gift) drawGift(ball.x, ball.y, R, ball.rot, ball.gift); else drawBall(ball.x, ball.y, R, ball.rot);
   }
   if (fetcher) drawDog(fetcher, fetcher.x, gy, tm);
   if (ball && fetcher && !loose && fetcher.mouth) {   // up into its mouth, then carried
-    let x = fetcher.mouth.x, y = fetcher.mouth.y;
+    let x = fetcher.mouth.x, y = fetcher.mouth.y + (ball.gift ? R * 1.15 : 0);   // a present hangs from its mouth by the bow
     if (ball.state === "lift") {
       const k = fetcher.mode === "grab" ? Math.max(0, Math.min(1, (fetcher.p - 0.22) / 0.16)) : 1;
       x = ball.from.x + (x - ball.from.x) * k; y = ball.from.y + (y - ball.from.y) * k;
       if (k >= 1) ball.state = "held";
     }
-    drawBall(x, y, R * 0.95, ball.rot);
+    if (ball.gift) drawGift(x, y, R * 0.95, ball.state === "held" ? Math.sin(fetcher.ph) * 0.12 : ball.rot, ball.gift); else drawBall(x, y, R * 0.95, ball.rot);
   }
 }
 
