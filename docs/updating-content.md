@@ -103,6 +103,7 @@ The games on the Animal Guardian Alliance page (`site/assets/games.js`): Go on G
 - A card with a dog on it gets `data-dog-on`; the birds don't perch there, and `dogs.js` sends `tt-dog` so birds perched on that card move.
 - Walking, a dog leaves tiny paw prints along the top of the card, which fade in under 2 seconds.
 - The shelter goal bars (`.goal .track .fill`): as one comes into view (60% showing) it fills up from empty over a second or two, with a little dog running along at the end of it, which then sits and wags before fading. With the animals hidden or less motion, `dogs.js` leaves the bars alone, so they're simply full to their number.
+- Fetch: a click or tap on an empty spot throws a red ball. It bounces down to the bottom of the screen, and a dog (a new mix each time) runs in from the nearer side, follows it if it's still rolling, picks it up, wags, and trots back off that way with it. It takes about 5 seconds. Only empty space counts: not links, buttons, form boxes, photos, anything else with a pointing-hand pointer, or words (people click those to select). Nothing is thrown while the menu, the Edit menu, a pop-up or the on-page photo or pencil editing is open, or with a modifier key held. One ball at a time: clicks while a dog is out do nothing. While checking, `canvas.dogs` has `data-fetch` set to `thrown`, `run`, `grab`, `proud` or `off`.
 - Tests start with them hidden, like the birds.
 
 ## The footer cat, December, and the calm page
