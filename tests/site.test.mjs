@@ -426,6 +426,18 @@ async function clean(p, what) {
   ok(n > 50 && !(await overflow(p)) && !p.errs.length, "on a phone, a dog hops onto a dog card as it comes into view" + errors(p));
   await ctx.close();
 }
+for (const [when, dressed] of [[new Date("2026-12-15T12:00:00"), true], [new Date("2026-11-15T12:00:00"), false]]) {   // December outfits
+  const { ctx, p } = await newPage(browser, { phone: false, birds: true });
+  await p.clock.setFixedTime(when);
+  await p.goto(B + "animals/"); await wait(p, 900);
+  const card = p.locator('.pet[data-species="dog"]').first();
+  await card.evaluate(el => el.scrollIntoView({ block: "center" })); await wait(p, 300);
+  const box = await card.boundingBox();
+  await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 3 }); await wait(p, 1300);
+  const dress = await p.evaluate(() => document.querySelector("canvas.dogs").dataset.dress);
+  ok(dressed ? ["hat", "antlers", "scarf"].includes(dress) : dress === undefined, dressed ? `in December the card dogs dress up (this one: ${dress})` : "the rest of the year they don't" + errors(p));
+  await ctx.close();
+}
 
 // ---------- fetch: a click on empty space throws a ball, and a dog fetches it ----------
 {
@@ -464,6 +476,15 @@ async function clean(p, what) {
   ok(await fetchIs(p) === "", "with the animals hidden, there's no fetch");
   ok(!p.errs.length && !(await overflow(p)), "fetch: no errors" + errors(p));
   await ctx.close();
+  for (const [when, toy] of [[new Date("2026-12-15T12:00:00"), "present"], [new Date("2026-11-15T12:00:00"), "ball"]]) {
+    const { ctx, p } = await newPage(browser, { phone: false, birds: true });
+    await p.clock.setFixedTime(when);
+    await p.goto(B + "privacy/"); await wait(p, 700);
+    const spot = await emptySpot(p);
+    await p.mouse.click(spot.x, spot.y); await wait(p, 300);
+    ok(await p.evaluate(() => document.querySelector("canvas.dogs").dataset.toy) === toy, toy === "present" ? "in December, it's a wrapped present to fetch" : "the rest of the year, it's the ball" + errors(p));
+    await ctx.close();
+  }
 }
 {
   const { ctx, p } = await newPage(browser, { birds: true });
@@ -491,12 +512,14 @@ async function clean(p, what) {
   const ink = p => p.evaluate(() => { const c = document.querySelector("canvas.horse"), r = devicePixelRatio, d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let top = 1e9, n = 0;
     for (let y = 0; y < c.height; y += 2) for (let x = 0; x < c.width; x += 2) if (d[(y * c.width + x) * 4 + 3] > 40) { n++; if (y < top) top = y; } return { n, top: top / r }; });
   let { ctx, p } = await newPage(browser, { phone: false, birds: true });
+  await p.clock.setFixedTime(new Date("2026-11-15T12:00:00"));
   await p.goto(B + "privacy/"); await wait(p, 300);
   ok(await horseIs(p) === null, "other pages have no horse");
   await p.goto(B + "willow-woods/"); await wait(p, 2500);
   ok(await horseIs(p) === "", "on Willow Woods, no horse while the page has only just been still");
   let seen = await until(p, s => s === "rear", 9000);
   ok(seen.includes("in") && seen.includes("rear"), "once the page sits still, a horse gallops in and rears up");
+  ok(await p.evaluate(() => document.querySelector("canvas.horse").dataset.kind) === "horse", "outside December it's a horse");
   const up = await ink(p), headerBottom = await p.evaluate(() => document.querySelector("body > header").getBoundingClientRect().bottom);
   ok(up.n > 200 && up.top >= headerBottom, `it's drawn on the screen, below the menu bar (top ${Math.round(up.top)}, bar ends ${Math.round(headerBottom)})`);
   seen = await until(p, s => s === "", 9000);
@@ -509,9 +532,11 @@ async function clean(p, what) {
   ok(!p.errs.length && !(await overflow(p)), "horse: no errors" + errors(p));
   await ctx.close();
   ({ ctx, p } = await newPage(browser, { birds: true }));
+  await p.clock.setFixedTime(new Date("2026-12-15T12:00:00"));
   await p.goto(B + "willow-woods/");
   seen = await until(p, s => s === "in" || s === "settle" || s === "rear", 8000);
   ok(seen.some(s => s), "on a phone, a horse comes too" + errors(p));
+  ok(await p.evaluate(() => document.querySelector("canvas.horse").dataset.kind) === "reindeer", "and in December it's a reindeer" + errors(p));
   await ctx.close();
 }
 
@@ -529,6 +554,13 @@ async function clean(p, what) {
   await wait(p, 1500);
   ok(await count(p, "canvas.birds", null, RED, 1) > 20, "in December the twins wear Santa hats");
   ok(await count(p, "canvas.critters") > 20, "and snow falls on the home page");
+  ok(await p.locator("header .xlights span").count() > 10, "colored lights hang along the menu bar");
+  const candy = await p.evaluate(() => { document.body.insertAdjacentHTML("beforeend", '<div class="goal" id="tgoal"><div class="track"><div class="fill" style="width:50%"></div></div></div>'); return getComputedStyle(document.querySelector("#tgoal .fill")).backgroundImage; });
+  ok(/repeating-linear-gradient/.test(candy), "the goal bars get candy cane stripes");
+  await p.evaluate(() => scrollTo(0, document.querySelector("body > footer").getBoundingClientRect().top + scrollY - innerHeight * 0.6)); await wait(p, 800);
+  ok(await p.evaluate(() => document.querySelector("canvas.critters").dataset.box) === "1", "the footer cat naps in a gift box");
+  await p.locator("[data-birds-opt] button").click(); await wait(p, 300);
+  ok(await p.locator("header .xlights").count() === 0, "Hide the animals takes the lights down too");
   await ctx.close();
   // any other month
   ({ ctx, p } = await newPage(browser, { phone: false, birds: true }));
@@ -537,6 +569,7 @@ async function clean(p, what) {
   for (let i = 0; i <= 15; i++) { await p.mouse.move(300 + i * 15, 320); await wait(p, 16); }
   await wait(p, 1500);
   ok(await count(p, "canvas.birds", null, RED, 1) === 0 && await count(p, "canvas.critters") === 0, "the rest of the year: no hats, no snow");
+  ok(await p.locator("header .xlights").count() === 0 && !(await p.evaluate(() => document.documentElement.classList.contains("tt-december"))), "and no lights or candy cane bars");
   await ctx.close();
   // the shelter goal bars
   ({ ctx, p } = await newPage(browser, { phone: false, birds: true }));
