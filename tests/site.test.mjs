@@ -396,7 +396,9 @@ async function clean(p, what) {
   await p.goto(B + "animals/"); await wait(p, 900);
   const dogCard = p.locator('.pet[data-species="dog"]').first();
   let box = await centre(dogCard);
-  await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 3 }); await wait(p, 2200);
+  await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 3 }); await wait(p, 1300);
+  ok(await dogPaint(p, [box.x, box.y + 3, box.x + box.width, box.y + 16]) > 0, "walking, the dog leaves paw prints along the top of the card");
+  await wait(p, 900);
   ok(await dogPaint(p, [box.x - 20, box.y - 100, box.x + box.width + 20, box.y + 10]) > 120 && (await dogCard.getAttribute("data-dog-on")) !== null, "resting on a dog's card brings a dog out onto the top of it");
   await p.mouse.move(5, 5, { steps: 2 }); await wait(p, 3500);
   ok(await dogPaint(p) === 0 && (await dogCard.getAttribute("data-dog-on")) === null, "moving off the card, the dog trots away");
@@ -422,6 +424,60 @@ async function clean(p, what) {
   await p.locator('.pet[data-species="dog"]').first().evaluate(el => el.scrollIntoView({ block: "center" })); await wait(p, 2500);
   const n = await p.evaluate(() => { const c = document.querySelector("canvas.dogs"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 3; i < d.length; i += 8) if (d[i]) k++; return k; });
   ok(n > 50 && !(await overflow(p)) && !p.errs.length, "on a phone, a dog hops onto a dog card as it comes into view" + errors(p));
+  await ctx.close();
+}
+
+// ---------- more critters: December hats and snow, the goal-bar dog, the footer cat, and a calm page ----------
+{
+  const count = (p, sel, box, test, step = 2) => p.evaluate(([sel, b, test, step]) => { const c = document.querySelector(sel); if (!c) return -1; const r = devicePixelRatio, d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0;
+    const pass = new Function("r", "g", "b", "a", "return " + (test || "a > 0"));
+    for (let y = 0; y < c.height; y += step) for (let x = 0; x < c.width; x += step) { const i = (y * c.width + x) * 4; if (!d[i + 3]) continue; const X = x / r, Y = y / r; if (b && !(X >= b[0] && X <= b[2] && Y >= b[1] && Y <= b[3])) continue; if (pass(d[i], d[i + 1], d[i + 2], d[i + 3])) n++; } return n; }, [sel, box || null, test || null, step]);
+  const RED = "r > 170 && g < 90 && b < 90";
+  // December
+  let { ctx, p } = await newPage(browser, { phone: false, birds: true });
+  await p.clock.setFixedTime(new Date("2026-12-15T12:00:00"));
+  await p.goto(B); await wait(p, 600);
+  for (let i = 0; i <= 15; i++) { await p.mouse.move(300 + i * 15, 320); await wait(p, 16); }
+  await wait(p, 1500);
+  ok(await count(p, "canvas.birds", null, RED, 1) > 20, "in December the twins wear Santa hats");
+  ok(await count(p, "canvas.critters") > 20, "and snow falls on the home page");
+  await ctx.close();
+  // any other month
+  ({ ctx, p } = await newPage(browser, { phone: false, birds: true }));
+  await p.clock.setFixedTime(new Date("2026-11-15T12:00:00"));
+  await p.goto(B); await wait(p, 600);
+  for (let i = 0; i <= 15; i++) { await p.mouse.move(300 + i * 15, 320); await wait(p, 16); }
+  await wait(p, 1500);
+  ok(await count(p, "canvas.birds", null, RED, 1) === 0 && await count(p, "canvas.critters") === 0, "the rest of the year: no hats, no snow");
+  await ctx.close();
+  // the shelter goal bars
+  ({ ctx, p } = await newPage(browser, { phone: false, birds: true }));
+  await p.goto(B + "shelter-goals/"); await wait(p, 700);
+  const fill = p.locator(".goal .track .fill").first();
+  await fill.evaluate(el => el.scrollIntoView({ block: "center" })); await wait(p, 500);
+  const mid = parseFloat(await fill.evaluate(el => el.style.width));
+  const tb = await fill.evaluate(el => { const r = el.parentElement.getBoundingClientRect(); return [r.left - 20, r.top - 40, r.right + 20, r.top + 4]; });
+  ok(await count(p, "canvas.dogs", tb) > 10, "a shelter goal bar fills up with a little dog running along it");
+  await wait(p, 6500);
+  const end = parseFloat(await fill.evaluate(el => el.style.width));
+  ok(end > mid && end > 0 && await count(p, "canvas.dogs", tb) === 0, `then the bar is full to its number (${end}%) and the dog has gone`);
+  await ctx.close();
+  ({ ctx, p } = await newPage(browser, { phone: false }));
+  await p.goto(B + "shelter-goals/"); await wait(p, 700);
+  ok(parseFloat(await p.locator(".goal .track .fill").first().evaluate(el => el.style.width)) === end, "with the animals hidden, the bar is simply full, to the same number");
+  await ctx.close();
+  // the footer cat
+  ({ ctx, p } = await newPage(browser, { phone: false, birds: true }));
+  await p.goto(B + "privacy/"); await wait(p, 600);
+  await p.evaluate(() => scrollTo(0, document.querySelector("body > footer").getBoundingClientRect().top + scrollY - innerHeight * 0.6)); await wait(p, 1200);
+  const fb = await p.evaluate(() => { const r = document.querySelector("body > footer").getBoundingClientRect(); return [r.right - 260, r.top - 80, r.right, r.top + 4]; });
+  ok(await count(p, "canvas.critters", fb) > 20, "a cat naps on top of the footer, and wakes when you scroll down to it");
+  ok(!p.errs.length, "critters: no errors" + errors(p));
+  await ctx.close();
+  // a calm page
+  ({ ctx, p } = await newPage(browser, { phone: false, birds: true }));
+  await p.goto(B + "care-for-yourself/"); await wait(p, 600);
+  ok((await p.locator("canvas.birds, canvas.dogs, canvas.critters").count()) === 0, "Caring for Yourself stays calm: no animals");
   await ctx.close();
 }
 

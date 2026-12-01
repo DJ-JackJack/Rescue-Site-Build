@@ -18,10 +18,14 @@
    - From page to page they carry on from the same spot on the screen (kept for this tab only, in sessionStorage
      "tt-birds-spot"). After they've been shooed, the next page has them fly back in from the top instead.
    - Paused while a game or other pop-up window is open, and while the tab isn't showing.
+   - In December they wear little Santa hats (by the visitor's own date; gone again in January).
+   - Not on Caring for Yourself, which stays calm.
    Its words are t() phrases (keys starting js.birds.), editable on the edit page like the site's other phrases. */
 (() => {
 const fine = window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches;
 const opt = document.querySelector("[data-birds-opt]"), toggle = opt && opt.querySelector("button");
+if ((window.SITE || {}).scope === "care-for-yourself") return;   // a calm page: no animals
+const december = new Date().getMonth() === 11;
 const S = window.SITE || {};
 const PHRASES = { ...(S.t || {}) };
 const t = (key, text) => PHRASES[key] || text;
@@ -135,14 +139,25 @@ function drawBird(b, v, s) {
   ctx.fillStyle = mix(v.tail, -0.12); ctx.fill();
   ellipse(0, 0, s * 0.4, s * 0.24, v.body);                                    // body
   ellipse(s * 0.1, s * 0.08, s * 0.22, s * 0.12, mix(v.body, 0.25), false);    // a paler chest
-  plume(s * 0.27, -s * 0.31, s * 0.1, -s * 0.52, s * 0.2, -s * 0.66, v.crest, line, s);     // the crest
-  plume(s * 0.31, -s * 0.33, s * 0.2, -s * 0.6, s * 0.33, -s * 0.74, v.crest, line, s);
-  plume(s * 0.36, -s * 0.33, s * 0.32, -s * 0.56, s * 0.45, -s * 0.66, v.crest, line, s);
+  if (!december) {                                                            // the crest (tucked under a hat in December)
+    plume(s * 0.27, -s * 0.31, s * 0.1, -s * 0.52, s * 0.2, -s * 0.66, v.crest, line, s);
+    plume(s * 0.31, -s * 0.33, s * 0.2, -s * 0.6, s * 0.33, -s * 0.74, v.crest, line, s);
+    plume(s * 0.36, -s * 0.33, s * 0.32, -s * 0.56, s * 0.45, -s * 0.66, v.crest, line, s);
+  }
   ctx.lineWidth = lw; ctx.strokeStyle = line;
   ellipse(s * 0.34, -s * 0.17, s * 0.18, s * 0.18, v.body);                    // head
   ctx.save(); ctx.beginPath(); ctx.arc(s * 0.34, -s * 0.17, s * 0.18 - lw / 2, 0, Math.PI * 2); ctx.clip();
   ellipse(s * 0.44, -s * 0.17, s * 0.15, s * 0.2, v.face, false);             // the face
   ctx.restore();
+  if (december) {                                                             // a Santa hat, slouched back
+    ctx.beginPath(); ctx.moveTo(s * 0.18, -s * 0.3); ctx.quadraticCurveTo(s * 0.26, -s * 0.62, s * 0.0, -s * 0.68);
+    ctx.quadraticCurveTo(s * 0.34, -s * 0.56, s * 0.5, -s * 0.3); ctx.closePath();
+    ctx.fillStyle = "#D9363E"; ctx.fill(); ctx.strokeStyle = "#8E1E24"; ctx.stroke();
+    ctx.strokeStyle = "#B9B4AC";
+    ellipse(s * 0.34, -s * 0.3, s * 0.19, s * 0.055, "#FFFFFF");               // the white band
+    ellipse(s * 0.0, -s * 0.68, s * 0.065, s * 0.065, "#FFFFFF");              // the pompom
+    ctx.strokeStyle = line;
+  }
   if (v.cheek) ellipse(s * 0.41, -s * 0.1, s * 0.058, s * 0.052, v.cheek, false);   // the cheek patch
   ctx.beginPath(); ctx.moveTo(s * 0.49, -s * 0.21); ctx.quadraticCurveTo(s * 0.63, -s * 0.22, s * 0.6, -s * 0.09); ctx.quadraticCurveTo(s * 0.54, -s * 0.12, s * 0.49, -s * 0.11); ctx.closePath();
   ctx.fillStyle = v.beak; ctx.fill(); ctx.strokeStyle = mix(v.beak, -0.45); ctx.stroke(); ctx.strokeStyle = line;   // the hooked beak
