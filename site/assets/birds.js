@@ -400,6 +400,21 @@ if (back && back.away) {
   if (!fine && !back.ground) Object.assign(roam, { mode: "rest", perch: { fixed: true, x: birds[0].x, y: birds[0].y }, until: now() + rand(800, 1600) });
 }
 
+// The footer cat (critters.js) can see where the birds are, and startle them: when it swats, they chirp and flutter
+// away, and if they were resting they fly to a perch well away from it.
+window.ttBirds = {
+  where: () => (on && !gone && !shoo && !document.hidden ? birds.map(b => ({ x: b.x, y: b.y })) : []),
+  scare(x, y) {
+    if (!on || gone || shoo) return;
+    for (const b of birds) { b.chirp = 0.7; b.vy -= 420; b.vx += (b.x < x ? -1 : 1) * 300; }
+    hold = false;
+    if (!ptr.seen || now() - ptr.last > IDLE) {
+      let far = null;
+      for (let i = 0; i < 8 && !far; i++) { const c = pickPerch(SIZE), sp = perchSpot(c, SIZE); if (sp && Math.hypot(sp.x - x, sp.y - y) > 220) far = c; }
+      Object.assign(roam, { mode: "fly", cx: birds[0].x, cy: birds[0].y, wx: birds[0].x, wy: birds[0].y, legs: 0, perch: far || { el: null, kind: "bottom", fx: x > W / 2 ? 0.1 : 0.9 } });
+    }
+  },
+};
 // a dog has hopped onto a card: birds perched on that card move to another perch
 addEventListener("tt-dog", e => {
   const card = e.detail && e.detail.card, el = roam.mode === "rest" && roam.perch && roam.perch.el;
