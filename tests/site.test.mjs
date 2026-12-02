@@ -439,6 +439,15 @@ for (const [when, dressed] of [[new Date("2026-12-15T12:00:00"), true], [new Dat
   await ctx.close();
 }
 
+{   // the holiday card on a phone
+  const { ctx, p } = await newPage(browser, {});
+  await p.clock.setFixedTime(new Date("2026-12-15T12:00:00"));
+  await p.goto(B); await wait(p, 600);
+  await p.locator("#holiday-safety summary").click(); await wait(p, 200);
+  ok(await p.locator("#holiday-safety").isVisible() && !(await overflow(p)) && !p.errs.length, "on a phone in December, the holiday card shows and fits, opened up" + errors(p));
+  await ctx.close();
+}
+
 // ---------- fetch: a click on empty space throws a ball, and a dog fetches it ----------
 {
   // a spot on the screen with nothing under it: no words, nothing clickable, no pictures
@@ -556,6 +565,12 @@ for (const [when, dressed] of [[new Date("2026-12-15T12:00:00"), true], [new Dat
   ok(await count(p, "canvas.critters") > 20, "and snow falls on the home page");
   ok(await p.locator("header .xlights span").count() > 10, "colored lights hang along the menu bar");
   ok(Number(await p.evaluate(() => document.querySelector("canvas.critters").dataset.pines || 0)) > 0, "snowy pines stand in the clear space at the bottom of the top section");
+  const card = p.locator("#holiday-safety");
+  ok(await card.isVisible() && /Keeping pets safe this holiday season/.test(await card.innerText()) && /Poison Control/.test(await card.innerText()), "the holiday pet safety card shows near the top, with the emergency line");
+  ok(!(await card.locator("text=lilies are very dangerous").isVisible()), "its full list of tips starts folded away");
+  await card.locator("summary").click(); await wait(p, 200);
+  ok(await card.locator("text=lilies are very dangerous").isVisible(), "and opens with one tap");
+  ok(await card.evaluate(el => getComputedStyle(el).backgroundImage.includes("gradient") && getComputedStyle(el).borderTopColor !== getComputedStyle(document.body).color), "in its own holiday colors");
   const candy = await p.evaluate(() => { document.body.insertAdjacentHTML("beforeend", '<div class="goal" id="tgoal"><div class="track"><div class="fill" style="width:50%"></div></div></div>'); return getComputedStyle(document.querySelector("#tgoal .fill")).backgroundImage; });
   ok(/repeating-linear-gradient/.test(candy), "the goal bars get candy cane stripes");
   await p.evaluate(() => scrollTo(0, document.querySelector("body > footer").getBoundingClientRect().top + scrollY - innerHeight * 0.6)); await wait(p, 800);
@@ -572,6 +587,7 @@ for (const [when, dressed] of [[new Date("2026-12-15T12:00:00"), true], [new Dat
   await wait(p, 1500);
   ok(await count(p, "canvas.birds", null, RED, 1) === 0 && await count(p, "canvas.critters") === 0, "the rest of the year: no hats, no snow");
   ok(await p.locator("header .xlights").count() === 0 && !(await p.evaluate(() => document.documentElement.classList.contains("tt-december"))), "and no lights or candy cane bars");
+  ok(!(await p.locator("#holiday-safety").isVisible()), "and no holiday safety card");
   await p.evaluate(() => scrollTo(0, document.querySelector("body > footer").getBoundingClientRect().top + scrollY - innerHeight * 0.6)); await wait(p, 800);
   ok(await p.evaluate(() => { const c = document.querySelector("canvas.critters").dataset; return !c.tree && !c.pines && !c.box; }), "and no trees or gift box");
   await ctx.close();
