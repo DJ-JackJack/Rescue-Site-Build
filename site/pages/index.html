@@ -8,6 +8,48 @@
       <span data-when="waiting">Most of the dogs I feature are home within 3 months</span> →
     </a>
 
+    <!-- December only, by the visitor's own date: Taea's holiday pet safety card, in its own holiday colors so it stands
+         out. The little script under it shows it in December; the rest of the year it stays hidden. Every line is in
+         Wording on the edit page, like any other words. -->
+    <section class="xcard" id="holiday-safety" aria-labelledby="xcard-h" hidden>
+      <div class="xgarland" aria-hidden="true"></div>
+      <p class="xeyebrow">For the holidays</p>
+      <h2 id="xcard-h">Keeping pets safe this holiday season</h2>
+      <p>Holiday food, decorations and visitors bring a few extra risks for pets. Here's what to watch for.</p>
+      <details>
+        <summary>See all the holiday safety tips</summary>
+        <h3>Food</h3>
+        <ul>
+          <li>Chocolate. Dark and baking chocolate are the most dangerous.</li>
+          <li>Xylitol, also called birch sugar, found in some sugar-free gum, candy, peanut butter and baked goods.</li>
+          <li>Grapes, raisins and currants, including in fruitcake and stuffing.</li>
+          <li>Onions and garlic, in stuffing, gravy and casseroles.</li>
+          <li>Cooked bones and fatty scraps from holiday meals.</li>
+          <li>Keep wrapped food gifts off the floor and out from under the tree. Dogs can smell them right through the paper.</li>
+        </ul>
+        <h3>Around the house</h3>
+        <ul>
+          <li>Burns from cooking: hot pans, oven doors, stove tops and all the extra kitchen traffic. Give pets a calm spot out of the kitchen while you cook.</li>
+          <li>Candles: wagging tails and curious cats knock them over. Keep flames up high, or use battery candles.</li>
+          <li>Cords for trees and lights: a chewed cord can cause serious burns and electric shock. Tuck cords away or cover them, and unplug lights when nobody is watching. If a pet is chewing a plugged-in cord, unplug it before you touch them.</li>
+          <li>Glass bulbs and ornaments: they break into sharp pieces and are very dangerous if bitten or swallowed. Hang breakables up high and keep shatterproof ones on the lower branches.</li>
+          <li>Tinsel, ribbon and string, which cats especially like to swallow. If you see string hanging from a pet's mouth, don't pull it. Call the vet.</li>
+          <li>The tree: anchor it so a climbing cat can't tip it, and cover the water in the stand, which can make pets sick.</li>
+          <li>Plants: lilies are very dangerous for cats, every part of them, even the pollen and the water in the vase. Poinsettias, mistletoe, holly and amaryllis can make pets sick.</li>
+          <li>Small round batteries in toys and gifts can cause serious burns inside a pet's body if swallowed.</li>
+        </ul>
+        <h3>Visitors</h3>
+        <ul>
+          <li>With guests coming and going, doors get left open. It's a good time to check ID tags and microchip details.</li>
+          <li>Give pets who get stressed by visitors or noise a quiet room of their own.</li>
+        </ul>
+        <h3>Help a shelter pet this season</h3>
+        <p>Many shelters put up an angel tree. Each tag names a wish for a shelter animal or something the shelter needs. Pick a tag, buy what it asks for, and bring it back by the date on the tag. Ask your local shelter whether they have one, and check their online wish list too.</p>
+      </details>
+      <p class="xsos">In an emergency, call your vet or the nearest emergency vet, or ASPCA Animal Poison Control at <a href="tel:+18884264435">(888) 426-4435</a> (a fee may apply). If your pet ate something, bring the wrapper or package.</p>
+    </section>
+    <script>(function (c) { if (c && new Date().getMonth() === 11) c.hidden = false; })(document.getElementById("holiday-safety"));</script>
+
     <!-- The links are written into the page, so the wall works without JavaScript.
          The script only hangs them on the cord. Order here = reading order.
          To use a real photo, set data-img to its path under site/, e.g. "assets/photos/wall-willow-woods.jpg". -->

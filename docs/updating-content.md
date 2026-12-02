@@ -126,7 +126,8 @@ The games on the Animal Guardian Alliance page (`site/assets/games.js`): Go on G
   - a string of colored lights twinkles along the bottom of the menu bar on every page (`critters.js` adds `header .xlights`; the styles are in `site.css`). They come down with **Hide the animals**, and don't twinkle for reduced motion;
   - the footer cat naps curled up in an open gift box beside a decorated Christmas tree (a glowing star, ornaments, a gold garland with twinkling lights, and a present underneath), and wears a Santa hat when it sits up (`canvas.critters` gets `data-box` and `data-tree`);
   - the shelter goal bars get candy cane stripes (`critters.js` puts `tt-december` on the page; the stripes are in `site.css`). These stay even with the animals hidden, since they're not moving;
-  - the dogs dress up and fetch a present, and the Willow Woods horse is a reindeer (see those sections).
+  - the dogs dress up and fetch a present, and the Willow Woods horse is a reindeer (see those sections);
+  - Taea's holiday pet safety card shows near the top of the home page (`#holiday-safety` in `site/pages/index.html`), in its own holiday colors (`.xcard` in `site.css`). The full list of tips folds away behind a button, and the emergency line always shows. A tiny script right under it shows it in December only; it isn't tied to **Hide the animals**. Every line is in Wording like any other words, so Taea can change it on the edit page. To use it again next year, nothing needs changing.
 - All of these follow **Hide the animals** and reduced motion, and pause while a pop-up is open.
 - Caring for Yourself (crisis lines, pet loss) stays calm: `birds.js`, `dogs.js` and `critters.js` all do nothing on that page (`SITE.scope` is `care-for-yourself`).
 
