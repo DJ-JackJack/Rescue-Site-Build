@@ -8,13 +8,15 @@
       <span data-when="waiting">Most of the dogs I feature are home within 3 months</span> →
     </a>
 
-    <!-- December only, by the visitor's own date: Taea's holiday pet safety card, in its own holiday colors so it stands
-         out. The little script under it shows it in December; the rest of the year it stays hidden. Every line is in
-         Wording on the edit page, like any other words. -->
+    <!-- December only, by the visitor's own date: Taea's holiday pet safety card, in the holiday palette she chose (see
+         .xcard in site.css) so it stands out. The little script under it shows it in December; the rest of the year it
+         stays hidden. Every line is in Wording on the edit page, like any other words. -->
     <section class="xcard" id="holiday-safety" aria-labelledby="xcard-h" hidden>
-      <div class="xgarland" aria-hidden="true"></div>
-      <p class="xeyebrow">For the holidays</p>
-      <h2 id="xcard-h">Keeping pets safe this holiday season</h2>
+      <div class="xband">
+        <p class="xeyebrow">For the holidays</p>
+        <h2 id="xcard-h">Keeping pets safe this holiday season</h2>
+      </div>
+      <div class="xbody">
       <p>Holiday food, decorations and visitors bring a few extra risks for pets. Here's what to watch for.</p>
       <details>
         <summary>See all the holiday safety tips</summary>
@@ -47,6 +49,7 @@
         <p>Many shelters put up an angel tree. Each tag names a wish for a shelter animal or something the shelter needs. Pick a tag, buy what it asks for, and bring it back by the date on the tag. Ask your local shelter whether they have one, and check their online wish list too.</p>
       </details>
       <p class="xsos">In an emergency, call your vet or the nearest emergency vet, or ASPCA Animal Poison Control at <a href="tel:+18884264435">(888) 426-4435</a> (a fee may apply). If your pet ate something, bring the wrapper or package.</p>
+      </div>
     </section>
     <script>(function (c) { if (c && new Date().getMonth() === 11) c.hidden = false; })(document.getElementById("holiday-safety"));</script>
 

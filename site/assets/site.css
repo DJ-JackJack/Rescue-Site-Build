@@ -487,22 +487,25 @@ footer .fine{border-top:1px solid rgba(255,255,255,.14);margin-top:26px;padding-
 .xlights .b0{--bulb:#E5484D}.xlights .b1{--bulb:#F2C14E}.xlights .b2{--bulb:#3DAA6A}.xlights .b3{--bulb:#4C8DF0}.xlights .b4{--bulb:#B48CF5}
 @keyframes twinkle{from{opacity:1}to{opacity:.4}}
 @media (prefers-reduced-motion: reduce){.xlights span{animation:none}}
-/* December: the holiday pet safety card on the home page (index.html), in its own holiday colors so it stands out */
-.xcard{--x-green:#1E5A3E;--x-deep:#163F2C;--x-red:#B3263A;--x-gold:#E9B949;--x-snow:#FFFDF7;position:relative;margin:22px 0 6px;max-width:760px;padding:32px 24px 22px;border-radius:22px;border:3px solid var(--x-gold);background:linear-gradient(160deg,var(--x-green),var(--x-deep));color:var(--x-snow);box-shadow:0 14px 34px -16px rgba(22,63,44,.7);overflow:hidden}
-.xcard .xgarland{position:absolute;left:0;right:0;top:0;height:14px;background:radial-gradient(circle at 10px 7px,#E5484D 4px,transparent 5px) 0 0/80px 14px,radial-gradient(circle at 30px 7px,#E9B949 4px,transparent 5px) 0 0/80px 14px,radial-gradient(circle at 50px 7px,#FFFDF7 4px,transparent 5px) 0 0/80px 14px,radial-gradient(circle at 70px 7px,#7FC4F0 4px,transparent 5px) 0 0/80px 14px,var(--x-red)}
-.xcard .xeyebrow{font:800 .78rem var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--x-gold);margin:0 0 6px}
-.xcard h2{color:var(--x-snow);font-size:clamp(1.45rem,4vw,1.95rem);margin:0 0 8px}
-.xcard p{color:var(--x-snow);max-width:64ch}
+/* December: the holiday pet safety card on the home page (index.html), in the palette Taea chose for it:
+   warm cream card, deep evergreen heading band with white text, cranberry accents and section labels, gold divider
+   lines, near-black body text. Only these colors. */
+.xcard{--x-cream:#FBF7EF;--x-green:#2F5D3A;--x-red:#9E2A2B;--x-gold:#C9A227;--x-ink:#1A1A1A;margin:22px 0 6px;padding:0;max-width:760px;border-radius:20px;border:2px solid var(--x-gold);background:var(--x-cream);color:var(--x-ink);box-shadow:0 14px 34px -18px rgba(26,26,26,.45);overflow:hidden}
+.xcard .xband{background:var(--x-green);color:#FFFFFF;padding:20px 24px 18px;border-bottom:3px solid var(--x-gold)}
+.xcard .xeyebrow{font:800 .78rem var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:#FFFFFF;margin:0 0 6px}
+.xcard h2{color:#FFFFFF;font-size:clamp(1.45rem,4vw,1.95rem);margin:0}
+.xcard .xbody{padding:16px 24px 22px}
+.xcard p{color:var(--x-ink);max-width:64ch}
 .xcard details{margin-top:14px}
-.xcard summary{display:inline-flex;align-items:center;gap:8px;cursor:pointer;list-style:none;min-height:44px;padding:10px 18px;border-radius:999px;background:var(--x-gold);color:var(--x-deep);font:800 1rem var(--f-body)}
+.xcard summary{display:inline-flex;align-items:center;gap:8px;cursor:pointer;list-style:none;min-height:44px;padding:10px 18px;border-radius:999px;background:var(--x-red);color:var(--x-cream);font:800 1rem var(--f-body)}
 .xcard summary::-webkit-details-marker{display:none}
 .xcard summary::after{content:"\25BE"}
 .xcard details[open] summary::after{content:"\25B4"}
-.xcard summary:focus-visible{outline:3px solid var(--x-snow);outline-offset:3px}
-.xcard h3{color:var(--x-gold);font-size:1.08rem;margin:18px 0 6px}
-.xcard ul{margin:0;padding-left:1.2em;display:grid;gap:6px;max-width:64ch}
-.xcard li::marker{color:var(--x-gold)}
-.xcard .xsos{margin:18px 0 0;padding:12px 14px;border-radius:12px;border-left:6px solid var(--x-red);background:var(--x-snow);color:#3A1018;font-weight:700}
+.xcard summary:focus-visible{outline:3px solid var(--x-green);outline-offset:3px}
+.xcard h3{color:var(--x-red);font-size:1.08rem;margin:18px 0 8px;padding-top:14px;border-top:1px solid var(--x-gold)}
+.xcard ul{margin:0;padding-left:1.2em;display:grid;gap:6px;max-width:64ch;color:var(--x-ink)}
+.xcard li::marker{color:var(--x-red)}
+.xcard .xsos{margin:18px 0 0;padding:14px 14px 2px;border-top:1px solid var(--x-gold);border-left:6px solid var(--x-red);color:var(--x-ink);font-weight:700}
 .xcard .xsos a{color:var(--x-red);font-weight:800}
 .tt-december .goal .track .fill{background:repeating-linear-gradient(-45deg,#D7383E 0 7px,#FFFFFF 7px 14px);box-shadow:inset 0 0 0 1px rgba(142,30,36,.35)}
 footer .birdsopt{margin-top:10px;font-size:.86rem}

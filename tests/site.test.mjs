@@ -570,7 +570,9 @@ for (const [when, dressed] of [[new Date("2026-12-15T12:00:00"), true], [new Dat
   ok(!(await card.locator("text=lilies are very dangerous").isVisible()), "its full list of tips starts folded away");
   await card.locator("summary").click(); await wait(p, 200);
   ok(await card.locator("text=lilies are very dangerous").isVisible(), "and opens with one tap");
-  ok(await card.evaluate(el => getComputedStyle(el).backgroundImage.includes("gradient") && getComputedStyle(el).borderTopColor !== getComputedStyle(document.body).color), "in its own holiday colors");
+  ok(await card.evaluate(el => getComputedStyle(el).backgroundColor === "rgb(251, 247, 239)" && getComputedStyle(el.querySelector(".xband")).backgroundColor === "rgb(47, 93, 58)"
+    && getComputedStyle(el.querySelector("h2")).color === "rgb(255, 255, 255)" && getComputedStyle(el.querySelector("h3")).color === "rgb(158, 42, 43)"
+    && getComputedStyle(el.querySelector("li")).color === "rgb(26, 26, 26)" && getComputedStyle(el).borderTopColor === "rgb(201, 162, 39)"), "in Taea's holiday colors: cream, an evergreen heading band, cranberry labels, gold lines");
   const candy = await p.evaluate(() => { document.body.insertAdjacentHTML("beforeend", '<div class="goal" id="tgoal"><div class="track"><div class="fill" style="width:50%"></div></div></div>'); return getComputedStyle(document.querySelector("#tgoal .fill")).backgroundImage; });
   ok(/repeating-linear-gradient/.test(candy), "the goal bars get candy cane stripes");
   await p.evaluate(() => scrollTo(0, document.querySelector("body > footer").getBoundingClientRect().top + scrollY - innerHeight * 0.6)); await wait(p, 800);
