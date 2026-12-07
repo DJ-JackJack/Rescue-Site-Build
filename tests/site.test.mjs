@@ -149,6 +149,27 @@ async function clean(p, what) {
   ok(/Call first/.test(city), "a listing's caution shows");
   ok(await p.locator("[data-city-nav]").isVisible() && (await p.locator("[data-city-nav] .placebtns a").count()) === 2, "buttons to jump to each city");
   await clean(p, "help");
+  // a quick way out, in the corner the whole way down
+  const qx = p.locator("a.qexit");
+  const cornered = () => qx.evaluate(el => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return s.position === "fixed" && r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && innerWidth - r.right < 40 && innerHeight - r.bottom < 40; });
+  ok(await qx.isVisible() && (await qx.innerText()) === "Leave this page quickly" && await cornered(), "help: a 'Leave this page quickly' button in the bottom corner");
+  await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await wait(p, 300);
+  ok(await cornered(), "help: it stays in the corner at the bottom of the page");
+  ok(await p.evaluate(() => { const q = document.querySelector(".qexit").getBoundingClientRect(), f = document.querySelector("footer .fine").getBoundingClientRect(); return f.bottom <= q.top; }), "help: the footer has room below it, so the button never covers the last line");
+  await ctx.route("https://www.google.com/**", r => r.fulfill({ contentType: "text/html", body: "<title>Search</title>" }));
+  const steps = await p.evaluate(() => history.length);
+  await qx.click(); await p.waitForURL(/google\.com/, { timeout: 5000 }).catch(() => {});
+  ok(/^https:\/\/www\.google\.com\//.test(p.url()) && (await p.evaluate(() => history.length)) === steps, "help: tapping it swaps the page for Google, and adds nothing to Back: " + p.url());
+  await ctx.close();
+}
+{
+  const { ctx, p } = await open("help/", { phone: false });
+  ok(await p.locator("a.qexit").evaluate(el => { const r = el.getBoundingClientRect(); return getComputedStyle(el).position === "fixed" && innerWidth - r.right < 40 && innerHeight - r.bottom < 40; }), "help on a computer: the quick exit sits in the bottom corner too");
+  await ctx.close();
+}
+{
+  const { ctx, p } = await open("care-for-yourself/");
+  ok((await p.locator("a.qexit").count()) === 0 && (await p.locator("[data-quick-exit]").count()) === 1, "Caring for Yourself keeps its own quick exit, in its abuse-at-home section");
   await ctx.close();
 }
 

@@ -41,6 +41,7 @@ The website for TheTerr0rTw!ns (tae): rescue features, shelter goals, dog day ou
 
 - Donations always go to the shelter's own page, and the site never handles money. The Buy Me a Coffee link on Shelter Goals and her Patreon are the things that aren't for a shelter: they're labeled as going to her, and they're paid on those sites.
 - The help page's credit cards and loans are labeled as credit, with a "we don't endorse these" note, and stay hidden until Taea switches on the ones that have helped her.
+- The Help page and Caring for Yourself each have a "Leave this page quickly" button (on Help, it stays in the corner) that swaps the page for Google without leaving it in Back, for anyone reading where it isn't safe to be seen looking for help.
 - The Animal Guardian Alliance page shares only what's decided. Its draft mission statement and anything still being worked out stay off the site until Taea approves them. Children's names and details never appear on the site.
 - No private addresses or locations: not her home, not wildlife rehab or release sites, nothing that could lead to a private residence or person. The region (Hampton Roads) is fine; her city is not. Public buildings (like a city shelter) can show their address.
 - A rescue or shelter appears once it has OK'd being featured (`feature_ok`). Animals are only filmed with their owner's or caretaker's consent, so an organization whose animals she has filmed counts as OK'd. A plain link to an organization's public website never needs permission.
