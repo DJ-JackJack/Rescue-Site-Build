@@ -476,7 +476,7 @@ async function renderFosters(el) {
   });
 }
 
-/* "Leave this page quickly" (Caring for Yourself): swaps the page for Google, so Back doesn't bring it up again */
+/* "Leave this page quickly" (Caring for Yourself, and the corner button on Help): swaps the page for Google, so Back doesn't bring it up again */
 document.addEventListener("click", e => {
   const a = e.target.closest("[data-quick-exit]");
   if (a) { e.preventDefault(); location.replace(a.href); }
