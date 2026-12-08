@@ -433,6 +433,8 @@ const SECTIONS = {
           if (v === "looking" && !el.checked_on.value) el.checked_on.value = today();
           if (el.species.value === "horse") el.section.value = v === "looking" ? "helped" : "spotlight";
         } },
+      { name: "how_many", type: "number", label: "How many animals is this?", dflt: 1, min: 1, most: 20,
+        help: "1 for one animal. For a bonded pair or a litter on one card, like “Babe & Buster”, put how many there are: the counts on Happy Tales and the home page count each of them." },
       { name: "section", type: "choice", label: "Which part of the site?", options: SHOWN_ON, dflt: "helped",
         help: "Happy Tales is for animals you featured to find a home. The Animal Story Spotlight, on the Stories page, is for animals already in a forever home or a sanctuary, like the Willow Woods horses. Pick the other one and save to move them." },
       { name: "partner_id", type: "partner", label: "Rescue or shelter" },
@@ -1399,7 +1401,7 @@ function fieldHTML(f, v, ctx) {
   const wrap = inner => `<div class="field" data-f="${f.name}">${inner}${help}<p class="err" hidden></p></div>`;
   switch (f.type) {
     case "text": case "url": case "number":
-      return wrap(lab + `<input id="${id}" name="${f.name}" type="${f.type === "url" ? "url" : f.type === "number" ? "number" : "text"}"${f.type === "url" ? ' inputmode="url" placeholder="https://"' : ""}${f.type === "number" ? ' inputmode="numeric" step="1"' : ""}${f.inputmode ? ` inputmode="${f.inputmode}"` : ""}${f.list ? ` list="${f.list}"` : f.suggest ? ` list="${id}-l"` : ""} value="${h(v ?? "")}"${req}${max}${desc} autocomplete="off">`
+      return wrap(lab + `<input id="${id}" name="${f.name}" type="${f.type === "url" ? "url" : f.type === "number" ? "number" : "text"}"${f.type === "url" ? ' inputmode="url" placeholder="https://"' : ""}${f.type === "number" ? ` inputmode="numeric" step="1"${f.min != null ? ` min="${f.min}"` : ""}${f.most != null ? ` max="${f.most}"` : ""}` : ""}${f.inputmode ? ` inputmode="${f.inputmode}"` : ""}${f.list ? ` list="${f.list}"` : f.suggest ? ` list="${id}-l"` : ""} value="${h(v ?? "")}"${req}${max}${desc} autocomplete="off">`
         + (f.suggest ? `<datalist id="${id}-l">${f.suggest.map(x => `<option value="${h(x)}">`).join("")}</datalist>` : ""));
     case "textarea":
       return wrap(lab + `<textarea id="${id}" name="${f.name}" rows="${f.rows || 3}"${req}${max}${desc}>${h(v ?? "")}</textarea>`);
@@ -1475,7 +1477,12 @@ function readForm(form, fields) {
       case "choice": { const x = $(`input[name="${f.name}"]:checked`, form)?.value ?? null; out[f.name] = f.num && x !== null ? Number(x) : x; break; } // f.num: stored as a number
       case "tags": out[f.name] = $$(`input[name="${f.name}"]:checked`, form).map(i => i.value); break;
       case "lines": out[f.name] = el.value.split("\n").map(s => s.trim()).filter(Boolean); break;
-      case "number": out[f.name] = el.value === "" ? (f.dflt ?? null) : Math.round(Number(el.value)); break;
+      case "number": {
+        let n = el.value === "" ? (f.dflt ?? null) : Math.round(Number(el.value));
+        if (n !== null && f.min != null) n = Math.max(f.min, n);
+        if (n !== null && f.most != null) n = Math.min(f.most, n);
+        out[f.name] = n; break;
+      }
       case "url": out[f.name] = cleanUrl(el.value) || null; break;
       case "gallery": { // with descriptions: { url, alt, w, h, x, y, z } in the database's key order, so an unchanged one compares equal
         const items = $$(`[data-gallery="${f.name}"] .gal-item`, form), frameOf = li => (li.dataset.frame ? JSON.parse(li.dataset.frame) : null);

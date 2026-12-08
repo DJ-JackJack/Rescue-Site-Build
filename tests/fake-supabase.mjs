@@ -23,7 +23,7 @@ const HISTORY = ["animals", "goals", "goal_bars", "events", "collabs", "partners
 // something with script in it nearly everywhere, which must only ever show as text.
 export function seed() {
   const P = (id, slug, name, kind, more = {}) => ({ id, slug, name, kind, published: true, feature_ok: true, sort: 10, mission: null, website_url: null, adopt_url: null, donate_url: null, links: [], ...more });
-  const A = (id, name, more) => ({ id, name, species: "dog", status: "adopted", partner_id: "p1", checked_on: null, published: true, people_ok: true, photo_url: null, photo_frame: null,
+  const A = (id, name, more) => ({ id, name, species: "dog", status: "adopted", how_many: 1, partner_id: "p1", checked_on: null, published: true, people_ok: true, photo_url: null, photo_frame: null,
     sort: 100, herd: null, note: null, listing_url: null, featured_on: null, adopted_on: null, passed_on: null, transport: false, journey: [], story: null, updates: [], section: "helped",
     created_at: iso(Date.now() - 864e5), updated_at: "2026-10-16T00:00:00Z", publish_at: null, ...more });
   return {

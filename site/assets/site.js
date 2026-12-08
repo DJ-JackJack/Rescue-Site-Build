@@ -90,7 +90,7 @@ const wordingLoaded = q("site_text", "select=key,body").then(rows => {
 // The live sections wait for it (at most a moment), so their phrases are the latest too.
 const wordingReady = Promise.race([wordingLoaded, new Promise(ok => setTimeout(ok, 1500))]);
 const getGoals = () => once("goals", () => q("goals", "select=id,title,why,price_note,donate_url,photo_url,photo_frame,status,featured,figures_updated_at,met_on,sort,partner:partners(name,slug),bars:goal_bars(label,target,current,sort)&order=sort.asc"));
-const getAnimals = () => once("animals", () => q("animals", "select=id,name,species,status,herd,sort,featured_on,adopted_on,passed_on,transport,note,story,updates,section,listing_url,checked_on,photo_url,photo_frame,journey,created_at,partner:partners(name,slug)&order=featured_on.desc.nullslast,created_at.desc"));
+const getAnimals = () => once("animals", () => q("animals", "select=id,name,species,status,how_many,herd,sort,featured_on,adopted_on,passed_on,transport,note,story,updates,section,listing_url,checked_on,photo_url,photo_frame,journey,created_at,partner:partners(name,slug)&order=featured_on.desc.nullslast,created_at.desc"));
 const getPartners = () => once("partners", () => q("partners", "select=id,slug,name,kind,mission,website_url,adopt_url,donate_url,links,sort&order=sort.asc"));
 const getSniffari = () => once("sniffari", () => q("sniffari_programs", "select=id,shelter_name,program_name,city,address,signup_url,links,facts,tags,checked_on,sort&order=sort.asc"));
 const getCollabs = () => once("collabs", () => q("collabs", "select=id,title,kind,starts_on,ends_on,ongoing,description,link_url,photo_url,photo_frame,sort,partner:partners(slug)&order=sort.asc,starts_on.desc"));
@@ -171,6 +171,9 @@ const BG = ["g1", "g2", "g3", "g4", "g5", "g6"];
 const daysToHome = a => ((a.status === "adopted" || a.status === "passed") && a.featured_on && a.adopted_on) ? daysBetween(asDate(a.featured_on), asDate(a.adopted_on)) : null;
 // Happy Tales (the animals page: the wall, the counts and the adoption stat) or the Animal Story Spotlight on Stories
 const helped = a => (a.section || "helped") === "helped";
+// how many animals one listing is: a bonded pair like "Babe & Buster" is one card but two dogs, and the numbers count dogs
+const many = a => Math.max(1, Math.round(Number(a.how_many)) || 1);
+const howMany = list => list.reduce((n, a) => n + many(a), 0);
 
 function stats(animals) {
   // Every dog featured at least 90 days ago counts, whatever happened to them: a dog who passed away stays in, so the
@@ -179,8 +182,9 @@ function stats(animals) {
   const cutoff = today() - 90 * DAY;
   const counted = dogs.filter(a => asDate(a.featured_on) <= cutoff);
   const fast = counted.filter(a => { const d = daysToHome(a); return d !== null && d <= 90; });
-  const days = counted.map(daysToHome).filter(d => d !== null).sort((a, b) => a - b); // same dogs as the ratio
-  return { counted: counted.length, fast: fast.length, dogs: dogs.length, median: days.length ? days[Math.floor(days.length / 2)] : null };
+  // same dogs as the ratio, a pair's days once for each of them
+  const days = counted.flatMap(a => { const d = daysToHome(a); return d === null ? [] : Array(many(a)).fill(d); }).sort((a, b) => a - b);
+  return { counted: howMany(counted), fast: howMany(fast), dogs: howMany(dogs), median: days.length ? days[Math.floor(days.length / 2)] : null };
 }
 const MIN_FOR_STAT = 5; // below this, show her own words, not a number
 
@@ -211,7 +215,7 @@ function petHTML(a, i) {
   return `<li${ed("animals", a.id, a.name)}><button class="pet" type="button" aria-haspopup="dialog" data-id="${h(a.id)}" data-species="${h(a.species || "")}"><span class="ph ${BG[i % 6]}" aria-hidden="true">${pic}</span><span class="bd"><b>${h(a.name)}</b><span class="chip ${cls}">${h(label)}</span>${sub ? `<small>${h(sub)}</small>` : ""}</span></button></li>`;
 }
 function countsHTML(animals) {
-  const c = s => animals.filter(a => a.status === s).length;
+  const c = s => howMany(animals.filter(a => a.status === s));
   return [["adopted", t("js.count.adopted", "adopted")], ["foster", t("js.count.foster", "in foster")], ["sanctuary", t("js.count.sanctuary", "in sanctuary")],
     ["placed", t("js.count.placed", "placed or released")], ["looking", t("js.count.looking", "still looking")], ["unknown", t("js.count.unknown", "status unknown")],
     ["passed", t("js.count.passed", "in memory")]]
@@ -233,7 +237,8 @@ async function renderAnimals() {
       const list = ANIMALS.filter(a => (filter === "all" || a.status === filter) && !skip.includes(a.status)).slice(0, limit);
       w.innerHTML = list.length ? list.map(petHTML).join("") : `<li class="empty">${h(t("js.animal.none", "More animals are being added."))}</li>`;
       const live = $(w.dataset.live || "#none");
-      if (live) live.textContent = list.length === 1 ? t("js.animal.showing-one", "Showing 1 animal") : t("js.animal.showing", "Showing {n} animals", { n: list.length });
+      const n = howMany(list);
+      if (live) live.textContent = n === 1 ? t("js.animal.showing-one", "Showing 1 animal") : t("js.animal.showing", "Showing {n} animals", { n });
     };
     draw("all");
     const group = $(w.dataset.filters || "#none");
