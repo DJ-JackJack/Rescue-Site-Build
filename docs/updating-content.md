@@ -16,6 +16,7 @@ Goals, animals, rescues, events, Sniffari programs, the local help list and some
 Add a row to `animals`:
 
 - `name`, `species` (dog, cat, horse, bird, other) and `status` (adopted, foster, sanctuary, looking, placed, unknown, passed). "unknown" is for an animal she has lost touch with: the site says their status is unknown. "passed" is for an animal who has passed away: the site says "In memory", their journey ends with the month from `passed_on` (optional), and they stay on Happy Tales and in the numbers, but not in the home page's newest animals or on the rescue cards. They still count in the adoption stat, as not known to be home.
+- `how_many`: how many animals the listing is, 1 unless it's a bonded pair or a litter sharing one card, like "Babe & Buster" (2). The counts on Happy Tales and the home page, the "Showing N animals" line under the filters, and the adoption stat and "dogs featured so far" on the Partner page all add this up (`howMany` in `site/assets/site.js`), so they count animals, not cards. The editor keeps it between 1 and 20, and so does the database.
 - Horses: `herd` (for example "Herd One") groups them on the Willow Woods page, and `sort` sets their order.
 - `featured_on`: the date of the video. `adopted_on`: the adoption date. These two dates drive the adoption numbers.
 - `transport`: tick it for transport runs like the puppy relay, so they don't count in the adoption stat.

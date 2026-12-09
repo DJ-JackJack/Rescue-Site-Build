@@ -174,6 +174,17 @@ async function signIn(p, password = "right-pass") {
   const added = writes(sb, "animals", "POST")[0];
   ok(added && added.body.name === "Waffles" && added.body.status === "looking" && added.body.listing_url === "https://example.org/waffles", "Add saves the new animal: " + JSON.stringify(added?.body).slice(0, 160));
   ok((await toast(p)) === "Added ✓" && sb.D.animals.some(a => a.name === "Waffles"), "and says Added");
+  ok(added && added.body.how_many === 1, "a new animal is 1 animal unless it says otherwise");
+
+  // a bonded pair on one card
+  await p.goto(E + "#/animals/a4"); await wait(p, 600);
+  ok(await p.locator('[name="how_many"]').isVisible() && (await p.locator('[name="how_many"]').inputValue()) === "1", "each animal has a 'How many animals is this?' box, starting at 1");
+  await p.fill('[name="how_many"]', "2"); await p.click(".savebar .btn"); await wait(p, 700);
+  const pairPatch = writes(sb, "animals", "PATCH").at(-1);
+  ok(pairPatch && pairPatch.body.how_many === 2, "it saves a pair as 2: " + JSON.stringify(pairPatch?.body));
+  await p.goto(E + "#/animals/a4"); await wait(p, 600);
+  await p.fill('[name="how_many"]', "99"); await p.click(".savebar .btn"); await wait(p, 700);
+  ok(writes(sb, "animals", "PATCH").at(-1)?.body.how_many === 20, "and keeps it to 20 at most");
 
   // deleting, then bringing it back
   await p.goto(E + "#/animals/a2"); await wait(p, 600);

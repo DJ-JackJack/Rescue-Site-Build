@@ -4,7 +4,7 @@
 // Build the site first, as described in edit.test.mjs, then:
 //   node tests/site.test.mjs
 // Prints PASS or FAIL for each check, and exits 1 if any failed.
-import { fakeSupabase, setup, newPage, ok, report, wait, overflow, pwned, errors, fixture, SB } from "./fake-supabase.mjs";
+import { fakeSupabase, setup, newPage, ok, report, wait, overflow, pwned, errors, fixture, SB, ago } from "./fake-supabase.mjs";
 
 const { B, browser, close } = await setup(8795);
 const text = (p, sel) => p.locator(sel).first().innerText();
@@ -170,6 +170,22 @@ async function clean(p, what) {
 {
   const { ctx, p } = await open("care-for-yourself/");
   ok((await p.locator("a.qexit").count()) === 0 && (await p.locator("[data-quick-exit]").count()) === 1, "Caring for Yourself keeps its own quick exit, in its abuse-at-home section");
+  await ctx.close();
+}
+
+// ---------- a bonded pair on one card counts as two ----------
+{
+  const pair = () => { const sb = fakeSupabase(); sb.D.animals.push({ ...sb.D.animals.find(a => a.id === "a2"), id: "a16", name: "Salt & Pepper", how_many: 2, featured_on: ago(130), adopted_on: ago(125) }); return sb; };
+  let { ctx, p } = await open("animals/", { sb: pair() });
+  ok(/6 adopted/.test(flat(await text(p, "[data-counts]"))), "Happy Tales: a pair on one card (how many: 2) counts as 2 adopted: " + flat(await text(p, "[data-counts]")));
+  await p.click('button[data-f="adopted"]'); await wait(p, 200);
+  ok((await p.locator("[data-wall] .pet").count()) === 5 && (await text(p, "#wall-count")) === "Showing 6 animals", "the Adopted filter shows 5 cards, and says 6 animals: " + await text(p, "#wall-count"));
+  await ctx.close();
+  ({ ctx, p } = await open("", { sb: pair() }));
+  ok(/7 of 8/.test(flat(await text(p, "[data-statblock]"))), "home: both dogs in the pair count in the 'home within 3 months' number: " + flat(await text(p, "[data-statblock]")).slice(0, 80));
+  await ctx.close();
+  ({ ctx, p } = await open("partner/", { sb: pair() }));
+  ok((await text(p, '[data-stat="dogs"]')) === "8", "Partner page: dogs featured so far counts both: " + await text(p, '[data-stat="dogs"]'));
   await ctx.close();
 }
 
