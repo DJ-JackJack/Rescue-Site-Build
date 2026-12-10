@@ -17,7 +17,7 @@ const iso = ms => new Date(ms).toISOString();
 const PRIVATE = ["messages", "content_history", "page_views", "visit_sources", "missed_pages", "push_subscriptions", "fanart_submissions", "game_photo_submissions"];
 // tables whose deletes land in Recently deleted (content_history), as the keep_history trigger does
 const HISTORY = ["animals", "goals", "goal_bars", "events", "collabs", "partners", "sniffari_programs", "foster_programs", "adventures", "videos", "places",
-  "page_photos", "help_resources", "articles", "fanart", "supporters", "messages", "game_situations", "match_pairs", "game_questions", "game_art", "game_scenarios", "checked_by"];
+  "page_photos", "page_sections", "help_resources", "articles", "fanart", "supporters", "messages", "game_situations", "match_pairs", "game_questions", "game_art", "game_scenarios", "checked_by"];
 
 // A made-up world: a shelter, the horse sanctuary, a rescue that hasn't said yes yet, animals in every state, and
 // something with script in it nearly everywhere, which must only ever show as text.
@@ -89,6 +89,7 @@ export function seed() {
       { id: "h3", category: "vet", name: "Low Cost Vet", kind: null, description: "Sliding scale", best_for: null, caution: "Call first", link_url: "https://example.org/vet", more_url: null, more_label: null, phone: null, email: "vet@example.org", area: null, cities: ["virginia-beach", "chesapeake"], checked_on: ago(300), published: true, sort: 2, publish_at: null },
     ],
     page_photos: [],
+    page_sections: [],
     articles: [
       { id: "sq1", slug: "rocket-goes-to-the-beach", title: "Rocket goes to the beach", summary: "A first look at the ocean.", body: "He was shy at first.\n\n## The waves\nThen he ran right in. " + XSS, photo_url: "assets/photos/dog-tyce.jpg", photo_frame: null, photo_alt: "Rocket on the sand", photos: [], videos: [], links: [], published: true, publish_at: null, created_at: iso(Date.now() - 3 * 864e5), updated_at: "2026-10-28T00:00:00Z" },
       { id: "sq2", slug: "coming-soon", title: "A post for later", summary: "Not yet", body: "Later.", photo_url: null, photo_frame: null, photo_alt: null, photos: [], videos: [], links: [], published: true, publish_at: iso(Date.now() + 2 * 864e5), created_at: iso(Date.now() - 864e5), updated_at: "2026-10-28T00:00:00Z" },

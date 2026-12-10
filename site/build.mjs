@@ -26,9 +26,12 @@
 //                  for tests ({} builds the pages' own words).
 //   PAGE_PHOTOS_FILE a JSON file of page_photos rows to build with instead of reading the table, for tests.
 //   ARTICLES_FILE  a JSON file of Twin Squawk posts to build with instead of reading the live ones, for tests.
+//   PAGE_SECTIONS_FILE a JSON file of page_sections rows to build with instead of reading the table, for tests.
 //
 // Photos added to the pages (page_photos) are built in the same way: site/photospots.mjs marks every spot a photo
 // can go, the edit page gets the list, and saved photos are put in. site.js puts in anything saved since.
+// Sections added to the pages (page_sections) are the same: site/sectionspots.mjs marks every place one can go (below
+// the top of the page and below each of its sections), and site/assets/pagesections.js draws them.
 //
 // Every live Twin Squawk post gets a page of its own, /twin-squawk/<slug>/ (site/posts.mjs): the Twin Squawk page with
 // that post open, and its headline, summary and photo for link previews. twin-squawk/stamp.txt says which posts the
@@ -40,6 +43,7 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { annotate, blockHTML, esc as escText, scriptPhrases } from "./wording.mjs";
 import { markSpots, bakePhotos } from "./photospots.mjs";
+import { markSections, bakeSections } from "./sectionspots.mjs";
 import { livePosts, postsStamp, SLUG } from "./posts.mjs";
 import { createRequire } from "node:module";
 
@@ -103,6 +107,22 @@ async function savedPhotos() {
   }
 }
 const photoRows = await savedPhotos();
+
+// Sections added to the pages from the edit page, shown ones only. Like the photos: if they can't be read, the pages
+// are built without them, and site.js still puts them in.
+const PS = createRequire(import.meta.url)("./assets/pagesections.js");
+async function savedSections() {
+  if (process.env.PAGE_SECTIONS_FILE) return JSON.parse(fs.readFileSync(process.env.PAGE_SECTIONS_FILE, "utf8"));
+  try {
+    const r = await fetch(`${CONFIG.supabaseUrl}/rest/v1/page_sections?select=${PS.COLUMNS}&order=sort.asc,created_at.asc`, { headers: { apikey: CONFIG.supabaseKey }, signal: AbortSignal.timeout(15000) });
+    if (!r.ok) throw new Error(`status ${r.status}`);
+    return await r.json();
+  } catch (e) {
+    console.warn(`! page sections not loaded (${e.message}); building without them`);
+    return [];
+  }
+}
+const sectionRows = await savedSections();
 
 // The live Twin Squawk posts. If they can't be read, the posts get no pages of their own this time (their addresses
 // still open them on the Twin Squawk page), and the stamp says so, so the next check builds them.
@@ -208,7 +228,7 @@ const scriptSaved = Object.fromEntries([...phrases.keys()].filter(k => saved[k])
 const layoutItems = [];
 const layout = annotate(fill(fs.readFileSync(path.join(SRC, "layout.html"), "utf8")), "all", saved, layoutItems);
 const pagesDir = path.join(SRC, "pages");
-const built = [], pageItems = [], areas = [], spots = {}, pics = {};
+const built = [], pageItems = [], areas = [], spots = {}, pics = {}, slots = {};
 for (const file of fs.readdirSync(pagesDir).filter(f => f.endsWith(".html")).sort()) {
   const raw = fs.readFileSync(path.join(pagesDir, file), "utf8");
   const m = raw.match(/^<!--(\{.*?\})-->\n/);
@@ -225,11 +245,12 @@ for (const file of fs.readdirSync(pagesDir).filter(f => f.endsWith(".html")).sor
   const title = saved[items[0].key] || tab, description = saved[items[1].key] || items[1].text;
   const preview = saved[items[0].key] || (meta.title === "Home" ? "TheTerr0rTw!ns" : tab);
   const marked = markSpots(fill(raw.slice(m[0].length)), scope);
-  if (scope !== "404") { spots[scope] = marked.spots; pics[scope] = marked.pics; }
-  const photos = photoRows.filter(r => r.page === scope);
-  const body = bakePhotos(annotate(marked.html, scope, saved, items), photos, BASE);
+  const placed = scope === "404" ? { html: marked.html, slots: [] } : markSections(marked.html, scope);
+  if (scope !== "404") { spots[scope] = marked.spots; pics[scope] = marked.pics; slots[scope] = placed.slots; }
+  const photos = photoRows.filter(r => r.page === scope), sections = scope === "404" ? [] : sectionRows.filter(r => r.page === scope);
+  const body = bakeSections(bakePhotos(annotate(placed.html, scope, saved, items), photos, BASE), sections, BASE, SITE_URL);
   const squawk = scope === "twin-squawk" && postRows ? postRows : [];
-  const site = { ...CONFIG, page: "/" + (meta.path === "404" ? "404" : meta.path || ""), scope, t: scriptSaved, pp: PP.stamp(photos), ...(saved[items[0].key] ? { titleOrig: tab } : {}),
+  const site = { ...CONFIG, page: "/" + (meta.path === "404" ? "404" : meta.path || ""), scope, t: scriptSaved, pp: PP.stamp(photos), ps: PS.stamp(sections), ...(saved[items[0].key] ? { titleOrig: tab } : {}),
     ...(scope === "twin-squawk" ? { posts: squawk.map(p => p.slug) } : {}) };
   const make = (title, description, socialTags, site) => {
     let html = layout
@@ -274,7 +295,7 @@ for (const file of fs.readdirSync(pagesDir).filter(f => f.endsWith(".html")).sor
   areas.sort((a, b) => order(a) - order(b));
   areas.push({ scope: "all", title: "On every page (menu, footer and contact form)", path: "/" }, { scope: "js", title: "Messages and labels the site writes", path: null });
   const textDefaults = areas.flatMap(a => (a.scope === "all" ? layoutItems : a.scope === "js" ? scriptItems : pageItems.filter(i => i.scope === a.scope)));
-  const cfg = JSON.stringify({ ...CONFIG, siteUrl: SITE_URL, pages: pageNames, areas, textDefaults, spots, pics }).replace(/</g, "\\u003c");
+  const cfg = JSON.stringify({ ...CONFIG, siteUrl: SITE_URL, pages: pageNames, areas, textDefaults, spots, pics, slots }).replace(/</g, "\\u003c");
   let html = fill(fs.readFileSync(path.join(SRC, "edit.html"), "utf8")).replace("{{config}}", () => cfg);
   const left = html.match(/\{\{[^}]*\}\}/);
   if (left) throw new Error(`edit.html: unfilled placeholder ${left[0]}`);

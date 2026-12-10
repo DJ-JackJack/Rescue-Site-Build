@@ -39,7 +39,8 @@ const attr = (el, name) => ((el.attrs || "").match(new RegExp(`\\s${name}="([^"]
 const FILLS = { help: "the help listings", rescues: "the list of rescues", goals: "the shelter goals", horses: "the horses", events: "the events",
   collabs: "the collaborations", sniffari: "the day-out programs", fosters: "the foster programs", videos: "the videos", places: "the dog-friendly places",
   adventures: "the day outs", spotlight: "the animal spotlight", wall: "the animals", counts: "the counts", sleepovers: "the sleepover programs",
-  "partner-links": "the extra links", stat: "the numbers", goalgrid: "the shelter goals" };
+  "partner-links": "the extra links", stat: "the numbers", goalgrid: "the shelter goals", fanart: "the fan art", supporters: "the supporters' names",
+  articles: "the posts" };
 const firstHeading = n => { for (const c of n.children || []) { if (!c.tag) continue; if (/^h[1-4]$/.test(c.tag) && !has(c, "sr")) return c; const d = firstHeading(c); if (d) return d; } return null; };
 // a list the page fills in, in this part of the page
 const fillName = el => {
@@ -175,6 +176,9 @@ export function markSpots(html, scope) {
   inOrder(root);
   return { html: serialize(root), spots, pics };
 }
+
+// for site/sectionspots.mjs, which names the places a section can go the same way
+export { describe as partName, firstHeading, words as partWords, meaningful, has as hasClass, attr as attrOf, addAttrs };
 
 // Puts saved photos into a page that's already had its wording put in. rows: the page's published page_photos,
 // in order; base: the site's base path. Photos already on the page that are changed keep what they were in

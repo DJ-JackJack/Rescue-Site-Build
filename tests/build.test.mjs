@@ -1,6 +1,6 @@
-// Checks what the build (site/build.mjs) bakes into the pages: wording saved on the edit page, photos added to the
-// pages, a page of its own for each Twin Squawk post with its link preview, the sitemap, and preview mode versus
-// launched. It builds _site several times, then once more as the other tests expect it, so run it first:
+// Checks what the build (site/build.mjs) bakes into the pages: wording saved on the edit page, photos and sections
+// added to the pages, a page of its own for each Twin Squawk post with its link preview, the sitemap, and preview mode
+// versus launched. It builds _site several times, then once more as the other tests expect it, so run it first:
 //   node tests/build.test.mjs
 // Prints PASS or FAIL for each check, and exits 1 if any failed.
 import { execFileSync } from "node:child_process";
@@ -18,7 +18,7 @@ const exists = p => fs.existsSync(path.join(OUT, p));
 function build(env) {
   return execFileSync(process.execPath, [path.join(ROOT, "site", "build.mjs")], { cwd: ROOT, env: { ...process.env, SITE_BASE: "/", ...env }, encoding: "utf8" });
 }
-const plain = { SITE_TEXT_FILE: FIX("no-wording.json"), PAGE_PHOTOS_FILE: FIX("none.json"), ARTICLES_FILE: FIX("none.json") };
+const plain = { SITE_TEXT_FILE: FIX("no-wording.json"), PAGE_PHOTOS_FILE: FIX("none.json"), ARTICLES_FILE: FIX("none.json"), PAGE_SECTIONS_FILE: FIX("none.json") };
 
 // ---------- a plain preview build: the pages' own words ----------
 const out = build(plain);
@@ -48,6 +48,15 @@ const wordKey = (home.match(/data-text="([^"]+)"/) || [])[1];
 const blockKey = (read("about/index.html").match(/<div[^>]*data-text="([^"]+)"/) || [])[1]; // a block of paragraphs
 const spotKey = (read("supporters/index.html").match(/data-b="([^"]+)"/) || [])[1];
 ok(!!wordKey && !!blockKey && !!spotKey, `found wording (${wordKey}, ${blockKey}) and a photo spot (${spotKey}) to build with`);
+// places a section can go: below the top of the page and below each of its sections, listed for the edit page
+const bts = read("behind-the-scenes/index.html"), secKeys = [...bts.matchAll(/data-sec="([^"]+)"/g)].map(m => m[1]);
+const editCfg = JSON.parse(editHtml.match(/<script type="application\/json" id="config">([\s\S]*?)<\/script>/)[1]);
+const btsSlots = editCfg.slots?.["behind-the-scenes"] || [];
+ok(secKeys.length === 3 && secKeys.every(k => /^s\.behind-the-scenes\.[0-9a-f]{8}$/.test(k)) && btsSlots.map(x => x.k).join() === secKeys.join(),
+  "Behind the Scenes has 3 places for a new section, and the edit page lists them in order: " + secKeys.join(", "));
+ok(btsSlots[0]?.l === "Just below the top of the page" && /^Below the part starting “A series of coloring books for kids\.”$/.test(btsSlots[1]?.l) && /\(the end of the page\)$/.test(btsSlots[2]?.l),
+  "each place is described: " + btsSlots.map(x => x.l).join(" | "));
+ok(!/data-sec=/.test(read("404.html")) && !editCfg.slots?.["404"], "the page-not-found page has none");
 
 // ---------- a launched build, with saved wording, a photo on a page and two posts ----------
 const wording = json("wording.json", {
@@ -63,7 +72,17 @@ const posts = json("posts.json", [
   { id: "sq2", slug: "no-photo-post", title: "No photo", summary: null, body: "Words only.", photo_url: null, photo_frame: null, photo_alt: null, photos: [], videos: [], links: [], publish_at: "2026-11-12T12:00:00Z", created_at: "2026-11-11T12:00:00Z", updated_at: "2026-11-12T12:00:00Z" },
   { id: "sq3", slug: "../escape", title: "Bad address", summary: null, body: "x", photo_url: null, photos: [], videos: [], links: [], publish_at: null, created_at: "2026-11-11T12:00:00Z" },
 ]);
-build({ SITE_TEXT_FILE: wording, PAGE_PHOTOS_FILE: photos, ARTICLES_FILE: posts, SITE_PREVIEW: "0", SITE_URL: "https://example.org/" });
+const S = (id, more) => ({ id, page: "behind-the-scenes", spot: secKeys[1], eyebrow: null, heading: "Section " + id, body: null, photo_url: null, photo_frame: null, photo_alt: null,
+  photo_side: "right", links: [], updated_at: "2026-12-10T00:00:00Z", ...more });
+const sections = json("sections.json", [
+  S("ps1", { eyebrow: "In the works " + XSS, heading: "Getting the yard ready " + XSS, body: "First " + XSS + "\n\n## Next up\nFencing", photo_url: "assets/photos/dog-tyce.jpg", photo_alt: "A dog " + XSS, photo_side: "left",
+    links: [{ label: "Day outs", url: "https://example.org/sniffari/" }, { label: "Elsewhere", url: "https://elsewhere.example.com/" }, { label: "Bad", url: "javascript:alert(1)" }] }),
+  S("ps2", { heading: "Second in the same place" }),
+  S("ps3", { spot: secKeys[0], heading: "Under the top" }),
+  S("ps4", { spot: "s.behind-the-scenes.00000000", heading: "A place that's gone" }),
+  S("ps5", { page: "about", heading: "On another page's place" }),
+]);
+build({ SITE_TEXT_FILE: wording, PAGE_PHOTOS_FILE: photos, ARTICLES_FILE: posts, PAGE_SECTIONS_FILE: sections, SITE_PREVIEW: "0", SITE_URL: "https://example.org/" });
 const h2 = read("index.html");
 ok(!/noindex/.test(h2) && !/class="preview"/.test(h2), "a launched build has no PREVIEW banner and lets search engines in");
 const robots = read("robots.txt");
@@ -76,6 +95,16 @@ const cfg = h2.match(/<script>window\.SITE=(.*?);<\/script>/)[1];
 ok(cfg.includes("the rescue \\u003cimg") && !cfg.includes("<"), "saved script phrases are built in, with no raw < in the settings");
 const sup = read("supporters/index.html");
 ok(/<figure[^>]*data-pp="pp1"/.test(sup) && sup.includes('alt="A dog &lt;img') && sup.includes("A caption &lt;img") && !sup.includes("A caption <img"), "a photo added to a page is built in, its words escaped");
+const bts2 = read("behind-the-scenes/index.html"), order = [...bts2.matchAll(/data-(?:sec|ps)="([^"]+)"/g)].map(m => m[1]);
+ok(order.join() === [secKeys[0], "ps3", secKeys[1], "ps1", "ps2", secKeys[2]].join(), "sections are built in below the part they were added under, in order: " + order.join(", "));
+ok(!/A place that's gone|On another page/.test(bts2) && !/On another page/.test(read("about/index.html")), "a section whose place is gone, or that's for another page's place, isn't built in");
+const ps1 = bts2.match(/<section class="addsec" data-ps="ps1"[\s\S]*?<\/section>/)[0];
+ok(ps1.includes("Getting the yard ready &lt;img") && ps1.includes("In the works &lt;img") && ps1.includes("<p>First &lt;img") && ps1.includes("<h3>Next up</h3><p>Fencing</p>") && !/<img src=x/.test(ps1),
+  "a section's label, heading and words are built in, escaped, with ## as a smaller heading");
+ok(/<div class="split photo-left"><figure class="photo"><img src="\/assets\/photos\/dog-tyce\.jpg" alt="A dog &lt;img/.test(ps1), "its photo, on the side picked, with its description escaped");
+ok(/<a class="btn royal" href="https:\/\/example\.org\/sniffari\/">Day outs<\/a>/.test(ps1) && /<a class="btn ghost" href="https:\/\/elsewhere\.example\.com\/" target="_blank" rel="noopener">Elsewhere/.test(ps1) && !/javascript:|>Bad</.test(ps1),
+  "its buttons: this site's own links in the same tab, others in a new one, and no javascript: link");
+ok(/data-edit="sections:ps1"/.test(ps1) && /"ps":"ps1@[^"]+ ps2@[^"]+ ps3@/.test(bts2), "it has an Edit pencil, and the page notes which sections it was built with");
 ok(exists("twin-squawk/rocket-goes-to-the-beach/index.html") && exists("twin-squawk/no-photo-post/index.html"), "each Twin Squawk post gets a page of its own");
 ok(!fs.readdirSync(path.join(OUT, "twin-squawk")).some(f => /escape/.test(f)) && !exists("escape/index.html"), "a post with a bad address is skipped");
 const post = read("twin-squawk/rocket-goes-to-the-beach/index.html");
@@ -88,6 +117,6 @@ ok(/^[0-9a-f]+/.test(read("twin-squawk/stamp.txt")), "the build notes which post
 
 // ---------- back to the build the other tests use ----------
 build(plain);
-ok(!exists("twin-squawk/rocket-goes-to-the-beach/index.html") && /PREVIEW/.test(read("index.html")), "rebuilt plain for the other tests");
+ok(!exists("twin-squawk/rocket-goes-to-the-beach/index.html") && /PREVIEW/.test(read("index.html")) && !/data-ps=/.test(read("behind-the-scenes/index.html")), "rebuilt plain for the other tests");
 fs.rmSync(tmp, { recursive: true, force: true });
 process.exit(report("build"));

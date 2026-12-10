@@ -178,7 +178,7 @@ async function tidyPhotos() {
   await walk("", 0);
   const used = new Set(), note = u => { u = u?.url ?? u; if (typeof u === "string" && u.startsWith(PHOTOS)) used.add(decodeURIComponent(u.slice(PHOTOS.length).split("?")[0])); };
   const [rows, many, deleted] = await Promise.all([
-    Promise.all(["animals", "goals", "collabs", "places", "videos", "articles", "fanart", "match_pairs", "game_art"].map(t => api.list(t, "select=photo_url&photo_url=not.is.null"))),
+    Promise.all(["animals", "goals", "collabs", "places", "videos", "articles", "fanart", "match_pairs", "game_art", "page_sections"].map(t => api.list(t, "select=photo_url&photo_url=not.is.null"))),
     Promise.all(["adventures", "page_photos", "articles"].map(t => api.list(t, "select=photos"))),
     api.list("content_history", "select=data&op=eq.delete&restored_at=is.null"),
   ]);
@@ -362,6 +362,11 @@ const spotsOf = page => [...(CFG.spots?.[page] || []), ...(CFG.pics?.[page] || [
 const spotName = r => spotsOf(r.page).find(s => s.k === r.spot)?.l || "";
 const isSwap = v => /^i\./.test(v.spot || "");
 const picOf = v => (CFG.pics?.[v.page] || []).find(p => p.k === v.spot);
+// Sections added to the pages: the pages that have places for one, and the places on each (from the build)
+const SEC_PAGES = (CFG.areas || []).filter(a => CFG.slots?.[a.scope]?.length).map(a => [a.scope, a.title]);
+const slotsOf = page => CFG.slots?.[page] || [];
+const slotName = r => slotsOf(r.page).find(s => s.k === r.spot)?.l || "";
+const SIDES = [["right", "On the right"], ["left", "On the left"]];
 const SHAPE_CHOICES = [["original", "As taken"], ["square", "Square"], ["wide", "Wide"], ["tall", "Tall"]];
 const LOOKS = [["full", "Full width"], ["banner", "Wide banner"], ["left", "Beside the text, photo on the left"], ["right", "Beside the text, photo on the right"],
   ["small", "Small, in the middle"], ["row", "A row of photos"], ["montage", "A photo montage"]];
@@ -911,6 +916,38 @@ const SECTIONS = {
       if (isSwap(v) && (!row || row.caption)) patch.caption = null;
     },
   },
+  sections: {
+    table: "page_sections", title: "Sections", one: "section", icon: "🧩", canAdd: true,
+    intro: "Whole new sections on any page, each with a heading, your words, a photo and buttons if you like. Pick a page to open it on the site with “＋ Add a section here” at every place one can go.",
+    above: rows => sectionsAbove(rows),
+    listHeading: "Sections you've added",
+    query: "select=*&order=page.asc,sort.asc,created_at.asc",
+    titleOf: r => r.heading,
+    row: r => ({ title: r.heading, emoji: "🧩", photo: r.photo_url, frame: r.photo_frame, sub: [label(SEC_PAGES, r.page), slotName(r)].filter(Boolean).join(" · "),
+      flags: [!r.published && "Hidden", !slotName(r) && "!Needs a new place"] }),
+    fields: [
+      { name: "page", type: "select", label: "Which page?", options: () => SEC_PAGES, required: true, placeholder: "Pick a page…" },
+      { name: "spot", type: "select", label: "Where on the page?", options: v => slotsOf(v.page), dependsOn: "page", required: true, placeholder: "Pick a place…",
+        missing: "A place that isn't on the page any more: pick a new one",
+        help: "It's easiest from the page itself: open it while you're signed in, tap ✎ Edit, then “＋ Sections on this page”.",
+        validate: (v, vals) => (v && !slotsOf(vals.page).some(s => s.k === v) ? "That place isn't on the page any more. Pick a new one." : "") },
+      { name: "eyebrow", type: "text", label: "Small label above the heading", max: 60, help: "Optional. A few words shown small, above the heading, like “In the works”." },
+      { name: "heading", type: "text", label: "Heading", required: true, max: 200, help: "Like “Getting the yard ready for at-home Sniffaris”." },
+      { name: "body", type: "textarea", rows: 10, max: 10000, label: "The words", help: "Leave a blank line between paragraphs. To add a smaller heading, start a line with ## and a space, like “## What's next”." },
+      { name: "photo_url", type: "photo", label: "Photo", folder: "sections", frame: "photo_frame", shapes: [{ a: 0, label: "On the page" }],
+        help: "Optional. Shown beside the words. Never photos of a home or yard, or anything showing where someone lives." },
+      { name: "photo_alt", type: "text", label: "What's in the photo", max: 300, when: v => !!v.photo_url,
+        help: "A few words for people who can't see it, like “Rocket sniffing a new digging box”.",
+        validate: (v, vals) => (vals.photo_url && !v ? "Add a short description of the photo, for people who can't see it." : "") },
+      { name: "photo_side", type: "choice", label: "Which side is the photo on?", options: SIDES, dflt: "right", when: v => !!v.photo_url,
+        help: "On phones, a photo on the right goes under the words and one on the left goes above them." },
+      { name: "links", type: "rows", label: "Buttons", add: "+ Add a button", bad: "Each button needs what it says and a link starting with https://",
+        cols: [{ key: "label", label: "What it says", max: 80, ph: "See the day-out programs", need: true }, { key: "url", label: "Link", url: true, need: true }],
+        validate: v => (v.length > 6 ? "A section can have up to 6 buttons." : ""),
+        help: "Optional. Buttons under the words. Links to other pages of this site open in the same tab; anywhere else opens in a new one." },
+      SHOW, { ...SORT, help: "When there are a few sections in the same place, lower numbers show first." },
+    ],
+  },
 };
 for (const S of Object.values(SECTIONS)) S.fields.splice(S.fields.indexOf(SHOW) + 1, 0, LIVE);
 
@@ -990,7 +1027,7 @@ function showNotEditor() {
 
 async function showHome() {
   const now = encodeURIComponent(new Date().toISOString());
-  const [msgs, animals, goals, progs, help, events, week, videos, places, collabs, fosters, advs, pics, posts, coming, fanart, fanWaiting, supporters, gameWaiting] = await Promise.all([
+  const [msgs, animals, goals, progs, help, events, week, videos, places, collabs, fosters, advs, pics, posts, coming, fanart, fanWaiting, supporters, gameWaiting, secs] = await Promise.all([
     api.list("messages", "select=id&handled=is.false"),
     api.list("animals", "select=id,name,status,published,checked_on"),
     api.list("goals", "select=id,title,status,published,figures_updated_at,bars:goal_bars(id)"),
@@ -1010,6 +1047,7 @@ async function showHome() {
     api.list("fanart_submissions", "select=id"),
     api.list("supporters", "select=id"),
     api.list("game_photo_submissions", "select=id"),
+    api.list("page_sections", "select=id,page,spot,heading,published"),
   ]);
   const soon = coming.flat().length;
   const todo = [];
@@ -1039,6 +1077,10 @@ async function showHome() {
     todo.push(`<li><b>A photo on ${h(pageTitle(r.page) || r.page)} needs a new spot</b><small>That part of the page was rewritten, so the photo isn't showing. Pick where it should go now.</small>
       <div class="btns"><a class="btn royal sm" href="#/photos/${h(r.id)}">Pick a spot</a></div></li>`);
   }
+  for (const r of secs.filter(r => r.published && !slotName(r))) {
+    todo.push(`<li><b>“${h(r.heading)}” needs a new place</b><small>The part of ${h(label(SEC_PAGES, r.page) || r.page)} it was under was rewritten, so the section isn't showing. Pick where it should go now.</small>
+      <div class="btns"><a class="btn royal sm" href="#/sections/${h(r.id)}">Pick a place</a></div></li>`);
+  }
   for (const r of help.filter(r => r.published && !r.cities?.length)) {
     todo.push(`<li><b>${h(r.name)} isn't showing on the site</b><small>It needs a city, so the help pages know which section to list it in.</small>
       <div class="btns"><a class="btn royal sm" href="#/help/${h(r.id)}">Pick its city</a></div></li>`);
@@ -1052,7 +1094,7 @@ async function showHome() {
     messages: msgs.length ? `${msgs.length} new` : "None new", squawk: plural(posts.length, "post"), scheduled: soon ? `${soon} coming up` : "Plan posts ahead",
     animals: plural(animals.length, "animal"), goals: plural(goals.filter(g => g.status === "active").length, "active goal"), events: plural(events.length, "coming up", "coming up"),
     collabs: plural(collabs.length, "collaboration"), sniffari: plural(progs.length, "program"), fosters: plural(fosters.length, "program"), adventures: plural(advs.length, "day out"),
-    videos: plural(videos.length, "video"), places: plural(places.length, "place"), photos: plural(pics.length, "photo"), help: plural(help.length, "listing"),
+    videos: plural(videos.length, "video"), places: plural(places.length, "place"), photos: plural(pics.length, "photo"), sections: plural(secs.length, "section"), help: plural(help.length, "listing"),
     visitors: week ? plural(week.days.reduce((a, d) => a + d[1], 0), "view") + " this week" : "",
     fanart: fanWaiting.length ? `${fanWaiting.length} waiting` : plural(fanart.length, "piece"), supporters: plural(supporters.length, "name"),
     pairs: gameWaiting.length ? `${plural(gameWaiting.length, "photo")} sent` : "",
@@ -1078,7 +1120,7 @@ const GROUPS = [
   ["Rescues on Sniffari", "The Rescues on Sniffari page", ["montage", "sniffari", "adventures", "videos", "places"]],
   ["Fans and supporters", "The Fan Art and Supporters pages", ["fanart", "supporters"]],
   ["Animal Guardian Alliance games", "The games on the Alliance page", ["situations", "scenarios", "questions", "gameart", "checks", "pairs"]],
-  ["Every page", "The words and photos on any page", ["text", "photos"]],
+  ["Every page", "The words, photos and sections on any page", ["text", "photos", "sections"]],
   ["Help pages", "Help keeping your pet, Caring for Yourself and Wildlife", ["help"]],
   ["Inbox and settings", "Behind the scenes", ["messages", "visitors", "deleted", "settings"]],
 ];
@@ -1097,6 +1139,15 @@ function photosAbove(rows) {
     <p class="small"><a href="#/photos/new">Or add one here without opening the page</a></p>
     ${waiting.length ? `<h2 class="sub">Waiting for a photo</h2><ul class="todo">${waiting.map(x => `<li><b>${h(x.l)}</b><small>On ${h(x.title)}</small>
       <div class="btns"><a class="btn royal sm" href="#/photos/new?page=${encodeURIComponent(x.page)}&spot=${encodeURIComponent(x.k)}${x.look ? `&layout=${encodeURIComponent(x.look)}` : ""}">＋ ${x.look ? "Add photos" : "Put a photo here"}</a></div></li>`).join("")}</ul>` : ""}`;
+}
+
+// Sections: the pages, each opening on the site with "＋ Add a section here" showing (?edit=sections).
+function sectionsAbove(rows) {
+  const at = page => (AREAS.find(a => a.scope === page)?.path || "/").replace(/^\//, "");
+  return `<h2 class="sub">Pick a page</h2>
+    <div class="pagepick">${SEC_PAGES.map(([page, title]) => { const n = rows.filter(r => r.page === page).length;
+      return `<a href="${h(CFG.base + at(page))}?edit=sections">${h(title)}${n ? ` <small>${n}</small>` : ""}</a>`; }).join("")}</div>
+    <p class="small">Or tap “+ Add section” to write one here and pick its place from a list.</p>`;
 }
 
 // The day-out montage on Rescues on Sniffari: its own set of photos (one page_photos row at its named spot), picked
@@ -2134,7 +2185,7 @@ const KIND = {
   animals: ["Animal", r => r.name], goals: ["Shelter goal", r => r.title], goal_bars: ["Line on a shelter goal", r => r.label],
   events: ["Event", r => r.title], collabs: ["Collaboration", r => r.title], partners: ["Rescue or shelter", r => r.name], sniffari_programs: ["Day-out program", r => r.program_name || r.shelter_name],
   foster_programs: ["Foster program", r => r.program_name || r.shelter_name], adventures: ["Day out", r => r.title],
-  videos: ["Day-out video", r => r.title], places: ["Dog-friendly place", r => r.name], page_photos: ["Photo on a page", r => SECTIONS.photos.titleOf(r)],
+  videos: ["Day-out video", r => r.title], places: ["Dog-friendly place", r => r.name], page_photos: ["Photo on a page", r => SECTIONS.photos.titleOf(r)], page_sections: ["Section on a page", r => r.heading],
   help_resources: ["Help listing", r => r.name], articles: ["Twin Squawk post", r => r.title], fanart: ["Fan art", r => r.title || `By ${r.credit}`], supporters: ["Supporter", r => r.name],
   game_situations: ["Go on Green situation", r => r.situation], match_pairs: ["Matching pair", r => r.title], game_questions: ["Game question", r => r.question], game_scenarios: ["What Would You Do? scenario", r => r.scenario], checked_by: ["Checked by credit", r => r.name], game_art: ["Game picture", r => r.photo_alt || r.kind], messages: ["Message", r => (r.name ? `From ${r.name}` : `From ${r.email}`)],
 };

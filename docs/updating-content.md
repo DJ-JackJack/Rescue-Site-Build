@@ -54,7 +54,7 @@ The same page has three more parts, each hidden until it has a published row:
 
 ## Going live at a set time
 
-Every table with `published` (`articles`, `animals`, `goals`, `partners`, `events`, `collabs`, `sniffari_programs`, `foster_programs`, `adventures`, `videos`, `places`, `help_resources`, `page_photos`, `supporters`, `fanart`) also has `publish_at`. Empty means it shows as soon as it's published. A time in the future keeps it from visitors until then: each table has two extra "restrictive" read rules (`<table>_on_time` and `<table>_on_time_signed_in`, `20261029_scheduler_twin_squawk.sql` and `20261113_supporters_fanart.sql`), so it appears at that exact minute with nothing to run, and editors always see it. Every other rule about who sees what stays as it was.
+Every table with `published` (`articles`, `animals`, `goals`, `partners`, `events`, `collabs`, `sniffari_programs`, `foster_programs`, `adventures`, `videos`, `places`, `help_resources`, `page_photos`, `page_sections`, `supporters`, `fanart`) also has `publish_at`. Empty means it shows as soon as it's published. A time in the future keeps it from visitors until then: each table has two extra "restrictive" read rules (`<table>_on_time` and `<table>_on_time_signed_in`, `20261029_scheduler_twin_squawk.sql`, `20261113_supporters_fanart.sql` and `20261210_page_sections.sql`), so it appears at that exact minute with nothing to run, and editors always see it. Every other rule about who sees what stays as it was.
 
 Every 5 minutes, the pg_cron job `announce-scheduled` checks `live_due()` for anything that went live in the last 2 days and hasn't been announced. If there's something, it calls `notify-message` with `{"action": "live"}`. The function trusts nothing in the call: `live_claim()` (server only) notes each one in `went_live` and returns what to announce, so each one is announced once (and again if it's rescheduled). Animals only count once `people_ok` is ticked, and rescues once `feature_ok` is. The edit page's **Scheduled** screen lists what's coming up and what went live in the past week.
 
@@ -190,6 +190,19 @@ The help pages list published rows city by city (`renderHelp` in `site/assets/si
 - `caption`, `sort` (photos in the same spot, lower first), `published`.
 
 The build puts saved photos into the pages, the same way as saved wording, and site.js puts in anything saved since (both use `site/assets/pagephotos.js`). Deleted ones can be restored from Recently deleted.
+
+## Sections added to the pages
+
+`page_sections`: whole new sections added to any page from the edit page (Sections, or **✎ Edit → ＋ Sections on this page** on the site while signed in), like a new part of Behind the Scenes.
+
+- `page`: the page, like `behind-the-scenes` or `home`.
+- `spot`: the place it goes, always just below one of the page's own parts. The build marks them (`site/sectionspots.mjs`): the top of the page (`.phead` or `.hero`) and each top-level `<section>` gets `data-sec="s.behind-the-scenes.1a2b3c4d"`, a fingerprint of the section's `id`, or else its first heading, or else its words (a row of photos: its photo file names). So a section stays put when other parts of the page move or their wording is changed from the edit page. If that heading is rewritten in the code, the place is gone: the section stops showing, and the edit page's start screen asks for a new place. The edit page describes each place in words, like "Below the part starting “Where it started” (the end of the page)".
+- `eyebrow` (the small label above the heading, up to 60 characters), `heading` (needed), `body` (a blank line starts a paragraph, a line starting with `## ` is a smaller heading, the same as a Twin Squawk post).
+- `photo_url` with `photo_frame` and `photo_alt`: one optional photo beside the words, shown as taken. `photo_side` is `right` (under the words on phones) or `left` (above them). Uploads go to `sections/` in the photos bucket.
+- `links`: up to 6 buttons under the words, `[{"url", "label"}]`. The first is filled in, the rest outlined. Links to the site itself open in the same tab; anything else in a new one.
+- `sort` (sections in the same place, lower first, then oldest first), `published`, `publish_at`.
+
+The build puts saved sections into the pages and site.js puts in anything saved since (both use `site/assets/pagesections.js`), the same as photos. Each added section is spaced like the page's own and has an **✎ Edit** pencil for signed-in editors. Deleted ones can be restored from Recently deleted.
 
 ## Page wording
 

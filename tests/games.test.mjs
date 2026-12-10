@@ -1,7 +1,7 @@
 // Plays the Animal Guardian Alliance games in Chromium against a fake Supabase, on a phone-sized screen, and checks
 // the edit page's game sections. Build the site first, with test data and the root as its base:
 //   SITE_TEXT_FILE=tests/fixtures/no-wording.json PAGE_PHOTOS_FILE=tests/fixtures/none.json \
-//     ARTICLES_FILE=tests/fixtures/none.json SITE_BASE=/ node site/build.mjs
+//     ARTICLES_FILE=tests/fixtures/none.json PAGE_SECTIONS_FILE=tests/fixtures/none.json SITE_BASE=/ node site/build.mjs
 //   node tests/games.test.mjs
 // Prints PASS or FAIL for each check, and exits 1 if any failed.
 import { createRequire } from "node:module";
