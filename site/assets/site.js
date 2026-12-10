@@ -1199,6 +1199,25 @@ async function renderPagePhotos() {
 }
 const photosReady = renderPagePhotos();
 
+/* ---------- sections added to the pages (edit page → Sections) ----------
+   The page is built with the sections saved at the time (site/sectionspots.mjs, site/assets/pagesections.js). If any
+   have been added, changed or taken away since, the built ones come out and the saved ones go in here, each just below
+   the part of the page it was added under (data-sec). */
+const PSH = window.PageSections;
+async function renderPageSections() {
+  if (!PSH || !S.scope || S.scope === "404") return;
+  let rows;
+  try { rows = await q("page_sections", `select=${PSH.COLUMNS}&page=eq.${encodeURIComponent(S.scope)}&order=sort.asc,created_at.asc`); } catch { return; }
+  if (PSH.stamp(rows) === (S.ps || "")) return; // built with these already
+  $$("section[data-ps]").forEach(el => el.remove());
+  const home = new URL(S.base || "/", location.href).href;
+  for (const [k, list] of PSH.plan(rows)) {
+    const el = $(`[data-sec="${CSS.escape(k)}"]`);
+    if (el) el.insertAdjacentHTML("afterend", list.map(r => PSH.html(r, S.base, home)).join(""));
+  }
+}
+const sectionsReady = renderPageSections();
+
 // a row of photos: tap one to see it bigger, then step through them
 let ppLight;
 function openPhotos(list, at) {
@@ -1238,8 +1257,9 @@ document.addEventListener("click", e => {
 /* ---------- for signed-in editors: one Edit button ----------
    It opens a short menu for this page: a pencil on each thing on it (which opens that one on the edit page, and comes
    back here to it after saving), photos ("+ Add a photo here" at every spot a photo can go, and a link on each photo
-   to change it), the page's wording, and the editor's lists that feed this page. While pencils or photo links are
-   showing, the button says Done; they stay on when coming back from the edit page. */
+   to change it), sections ("+ Add a section here" below the top of the page and below each section, and a link on each
+   added section to change it), the page's wording, and the editor's lists that feed this page. While pencils, photo
+   or section links are showing, the button says Done; they stay on when coming back from the edit page. */
 const EDIT_LISTS = { squawk: "Twin Squawk posts", animals: "Animals", goals: "Shelter goals", partners: "Rescues and shelters", events: "Events",
   collabs: "Working together", fosters: "Foster programs", sniffari: "Sniffari programs", adventures: "Our day outs", videos: "Day-out videos",
   places: "Dog-friendly places", help: "Help listings", supporters: "Supporters", fanart: "Fan art",
@@ -1252,11 +1272,12 @@ const PAGE_LISTS = { home: ["animals", "goals"], animals: ["animals"], stories: 
 let editor = false;
 try { editor = !!localStorage.getItem("tt-editor-session"); } catch {}
 if (editor && S.scope) {
-  const spotsHere = S.scope !== "404" && !!$("[data-b]"), lists = PAGE_LISTS[S.scope] || [], E = `${h(S.base)}edit/`;
+  const spotsHere = S.scope !== "404" && !!$("[data-b]"), slotsHere = S.scope !== "404" && !!$("[data-sec]"), lists = PAGE_LISTS[S.scope] || [], E = `${h(S.base)}edit/`;
   document.body.insertAdjacentHTML("beforeend", `<div class="editfabs"><div class="editmenu" id="editmenu" hidden>
     <p class="em-h">This page</p>
     ${lists.length ? `<button type="button" data-pens>✎ Edit things on this page</button>` : ""}
     ${spotsHere ? `<button type="button" data-ppmode>📷 Photos on this page</button>` : ""}
+    ${slotsHere ? `<button type="button" data-secmode>＋ Sections on this page</button>` : ""}
     <a href="${E}#/text/${h(S.scope)}">✏️ Wording on this page</a>
     ${lists.length ? `<p class="em-h">Add or find</p>${lists.map(k => `<a href="${E}#/${k}">${h(EDIT_LISTS[k])}</a>`).join("")}` : ""}
     <a class="em-all" href="${E}">Open the editor</a></div>
@@ -1264,15 +1285,15 @@ if (editor && S.scope) {
   const fab = $("[data-editfab]"), menu = $("#editmenu");
   const remember = (k, on) => { try { on ? sessionStorage.setItem(k, "1") : sessionStorage.removeItem(k); } catch {} };
   const was = k => { try { return sessionStorage.getItem(k) === "1"; } catch { return false; } };
-  const mode = () => (document.body.classList.contains("ppmode") ? "photos" : document.body.classList.contains("penmode") ? "pens" : "");
-  const label = () => { const m = mode(); fab.textContent = m === "photos" ? "✓ Done with photos" : m === "pens" ? "✓ Done editing" : "✎ Edit"; fab.setAttribute("aria-pressed", String(!!m)); };
+  const mode = () => (document.body.classList.contains("ppmode") ? "photos" : document.body.classList.contains("penmode") ? "pens" : document.body.classList.contains("secmode") ? "sections" : "");
+  const label = () => { const m = mode(); fab.textContent = m === "photos" ? "✓ Done with photos" : m === "pens" ? "✓ Done editing" : m === "sections" ? "✓ Done with sections" : "✎ Edit"; fab.setAttribute("aria-pressed", String(!!m)); };
   const shut = () => { menu.hidden = true; fab.setAttribute("aria-expanded", "false"); };
 
   // photos
   const link = (q, id) => `${E}#/photos/${id ? encodeURIComponent(id) : "new"}?${q ? q + "&" : ""}back=${encodeURIComponent(S.page)}`;
   const spotLink = (k, look) => link(`page=${encodeURIComponent(S.scope)}&spot=${encodeURIComponent(k)}${look ? `&layout=${encodeURIComponent(look)}` : ""}`);
   const photosOn = () => {
-    pensOff();
+    pensOff(); sectionsOff();
     document.body.classList.add("ppmode");
     $$("[data-b]").forEach(el => {
       const k = el.dataset.b, pos = el.dataset.bs || "";
@@ -1302,6 +1323,27 @@ if (editor && S.scope) {
     remember("tt-pp-mode", false); label();
   };
 
+  // sections: "+ Add a section here" below the top of the page and below each section (after any already added there,
+  // so a new one goes under them), and a link on each added section to change it
+  const secLink = (q, id) => `${E}#/sections/${id ? encodeURIComponent(id) : "new"}?${q ? q + "&" : ""}back=${encodeURIComponent(S.page)}`;
+  const sectionsOn = () => {
+    pensOff(); photosOff();
+    document.body.classList.add("secmode");
+    $$("[data-sec]").forEach(el => {
+      let at = el;
+      while (at.nextElementSibling?.matches("section[data-ps]")) at = at.nextElementSibling;
+      at.insertAdjacentHTML("afterend", `<div class="secadd-row"><a class="secadd" href="${secLink(`page=${encodeURIComponent(S.scope)}&spot=${encodeURIComponent(el.dataset.sec)}`)}">＋ Add a section here</a></div>`);
+    });
+    $$("section[data-ps]").forEach(sec => sec.insertAdjacentHTML("afterbegin", `<a class="ppfix" href="${secLink("", sec.dataset.ps)}">✎ Change this section</a>`));
+    remember("tt-sec-mode", true); label();
+  };
+  const sectionsOff = () => {
+    if (mode() !== "sections") return;
+    document.body.classList.remove("secmode");
+    $$(".secadd-row, section[data-ps] > .ppfix").forEach(a => a.remove());
+    remember("tt-sec-mode", false); label();
+  };
+
   // a pencil on each thing on the page; things drawn later (they come from the database) get one as they arrive
   const addPens = () => $$("[data-edit]").forEach(el => {
     if ($(":scope > .editpen", el)) return;
@@ -1310,7 +1352,7 @@ if (editor && S.scope) {
   });
   const watch = new MutationObserver(() => { if (mode() === "pens") addPens(); });
   function pensOn() {
-    photosOff();
+    photosOff(); sectionsOff();
     document.body.classList.add("penmode");
     addPens();
     watch.observe(document.body, { childList: true, subtree: true });
@@ -1332,6 +1374,7 @@ if (editor && S.scope) {
   fab.addEventListener("click", () => {
     if (mode() === "photos") return photosOff();
     if (mode() === "pens") return pensOff();
+    if (mode() === "sections") return sectionsOff();
     menu.hidden = !menu.hidden;
     fab.setAttribute("aria-expanded", String(!menu.hidden));
     if (!menu.hidden) $("button, a", menu)?.focus();
@@ -1339,12 +1382,14 @@ if (editor && S.scope) {
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !menu.hidden) { shut(); fab.focus(); } });
   $("[data-ppmode]", menu)?.addEventListener("click", () => { shut(); photosReady.then(photosOn); });
   $("[data-pens]", menu)?.addEventListener("click", () => { shut(); pensOn(); });
+  $("[data-secmode]", menu)?.addEventListener("click", () => { shut(); sectionsReady.then(sectionsOn); });
 
-  // opened from the editor's Photos (?edit=photos), or back from the edit page: that mode, and the thing that was
-  // being edited in view
+  // opened from the editor's Photos or Sections (?edit=photos, ?edit=sections), or back from the edit page: that mode,
+  // and the thing that was being edited in view
   const ask = new URLSearchParams(location.search).get("edit");
   if (ask) { const u = new URL(location.href); u.searchParams.delete("edit"); history.replaceState(history.state, "", u.pathname + u.search + u.hash); }
   if ((ask === "photos" || (!ask && was("tt-pp-mode"))) && spotsHere) photosReady.then(photosOn);
+  else if ((ask === "sections" || (!ask && was("tt-sec-mode"))) && slotsHere) sectionsReady.then(sectionsOn);
   else if ((ask === "things" || (!ask && was("tt-pen-mode"))) && lists.length) pensOn();
   let at = null;
   try { at = sessionStorage.getItem("tt-pen-at"); sessionStorage.removeItem("tt-pen-at"); } catch {}

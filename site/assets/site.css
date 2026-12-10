@@ -696,6 +696,23 @@ h2.eyebrow{font-family:var(--f-body);line-height:1.55}
   .pp-side-left>.pp-side-text,.pp-side-right>.pp{grid-column:2}
 }
 @media (max-width:560px){.pp-banner img{aspect-ratio:2/1}}
+
+/* sections added from the edit page (site/assets/pagesections.js). They sit between the page's own sections and are
+   spaced like them: no extra gap above, unless what's above has a band of color or no space below it. */
+.addsec{padding-top:0;overflow-wrap:anywhere}
+.phead+.addsec,.hero+.addsec,.wallsec+.addsec,.montagesec+.addsec,section[style*="padding-bottom:0"]+.addsec{padding-top:44px}
+.addsec+section:not(.addsec):not(.wallsec){padding-top:0}
+.addsec-words{max-width:66ch}
+.addsec-words p{margin-top:12px;color:var(--ink2)}
+.addsec-words h3{margin-top:24px;font-size:1.25rem}
+.addsec .btns{margin-top:20px}
+@media (min-width:760px){.addsec .split.photo-left{grid-template-columns:1fr 1.4fr}}
+.secadd{display:block;margin:0 auto;max-width:1080px;padding:12px 14px;border:2px dashed var(--midviolet);border-radius:14px;background:rgba(255,255,255,.92);color:var(--royal);font-weight:800;font-size:.95rem;text-align:center;text-decoration:none}
+.secadd:hover{border-color:var(--royal);background:#fff}
+.secadd-row{padding:10px 16px}
+.secmode .addsec{outline:3px solid var(--violet);outline-offset:-6px}
+.secmode .addsec>.ppfix{position:absolute;top:12px;left:50%;transform:translateX(-50%)}
+.secmode .addsec{position:relative}
 .pplight{border:0;padding:0;margin:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;background:rgba(25,19,51,.96)}
 .pplight[open]{display:flex;align-items:center;justify-content:center}
 .pplight::backdrop{background:rgba(25,19,51,.7)}
@@ -707,7 +724,7 @@ h2.eyebrow{font-family:var(--f-body);line-height:1.55}
 .ppmode figure[data-pp]{outline:3px solid var(--violet);outline-offset:4px;border-radius:var(--r)}
 .hang>.ppfix{position:absolute;top:-4px;left:50%;transform:translateX(-50%);z-index:3;white-space:nowrap;font-size:.72rem;padding:5px 9px}
 .ppghost{opacity:.45}
-@media print{.editfab,.editfabs,.editpen{display:none}}
+@media print{.editfab,.editfabs,.editpen,.secadd-row{display:none}}
 
 /* The Animal Guardian Alliance games (games.js): who's playing, the game cards, and the full-screen game window.
    Soft blue and purple, big buttons for small fingers, nothing that flashes or rushes. */

@@ -2,10 +2,10 @@
 // start screen, lists and forms, photos, messages, wording, scheduling, fan art, recently deleted and visitors.
 // Build the site first, with test data and the root as its base:
 //   SITE_TEXT_FILE=tests/fixtures/no-wording.json PAGE_PHOTOS_FILE=tests/fixtures/none.json \
-//     ARTICLES_FILE=tests/fixtures/none.json SITE_BASE=/ node site/build.mjs
+//     ARTICLES_FILE=tests/fixtures/none.json PAGE_SECTIONS_FILE=tests/fixtures/none.json SITE_BASE=/ node site/build.mjs
 //   node tests/edit.test.mjs
 // Prints PASS or FAIL for each check, and exits 1 if any failed.
-import { fakeSupabase, setup, newPage, ok, report, wait, overflow, pwned, errors, fixture, TODAY } from "./fake-supabase.mjs";
+import { fakeSupabase, setup, newPage, ok, report, wait, overflow, pwned, errors, fixture, TODAY, XSS } from "./fake-supabase.mjs";
 
 const { B, browser, close } = await setup(8794);
 const E = B + "edit/";
@@ -268,6 +268,72 @@ async function signIn(p, password = "right-pass") {
   await wait(p, 600);
   ok((await p.locator("figure[data-pp] img").count()) === 1, "where the new photo shows straight away");
   ok(!p.errs.length, "photos on a page: no errors" + errors(p));
+  await ctx.close();
+}
+
+// ---------- adding a section to a page, from the page itself ----------
+{
+  const { ctx, p, sb } = await newPage(browser, { session: true });
+  await p.goto(B + "behind-the-scenes/"); await wait(p, 900);
+  await p.click("[data-editfab]"); await p.click("[data-secmode]"); await wait(p, 400);
+  const adds = p.locator("a.secadd");
+  ok((await adds.count()) === 3, "Sections on this page puts an Add a section here button below the top and below each section");
+  const spot = decodeURIComponent((await adds.nth(1).getAttribute("href")).match(/spot=([^&]+)/)[1]);
+  await adds.nth(1).click(); await wait(p, 900);
+  ok((await h1(p)) === "Add section" && /Back to Behind the Scenes/.test(await p.locator(".back").innerText()), "the section form knows the page it came from");
+  ok((await p.inputValue("#f-page")) === "behind-the-scenes" && (await p.inputValue("#f-spot")) === spot && /Below the part starting “A series of coloring books/.test(await p.locator("#f-spot option:checked").innerText()),
+    "the page and the place are picked already, the place described in words");
+  await p.click(".savebar .btn"); await wait(p, 400);
+  ok(!writes(sb, "page_sections", "POST").length && await p.locator('.field[data-f="heading"].bad').isVisible(), "it needs a heading");
+  await p.fill("#f-eyebrow", "In the works");
+  await p.fill("#f-heading", "Getting the yard ready for at-home Sniffaris");
+  await p.fill("#f-body", "We're setting up a sniff garden.\n\n## What's next\nMore digging spots.");
+  await p.click('[data-row-add="links"]');
+  await p.fill('[name="r_links_label"]', "Day-out programs");
+  await p.fill('[name="r_links_url"]', "javascript:alert(1)");
+  await p.click(".savebar .btn"); await wait(p, 400);
+  ok(!writes(sb, "page_sections", "POST").length && /link starting with https/.test(await p.locator('.field[data-f="links"] .err').innerText()), "a button needs a real link");
+  await p.fill('[name="r_links_url"]', "example.org/day-outs");
+  await p.setInputFiles('[data-photo="photo_url"]', fixture("small.jpg")); await wait(p, 1500);
+  ok(await p.locator('.field[data-f="photo_alt"]').isVisible() && await p.locator('.field[data-f="photo_side"]').isVisible(), "with a photo, it asks what's in it and which side it goes on");
+  await p.click(".savebar .btn"); await wait(p, 400);
+  ok(!writes(sb, "page_sections", "POST").length && await p.locator('.field[data-f="photo_alt"].bad').isVisible(), "a photo needs a description");
+  await p.fill("#f-photo_alt", "A dog sniffing a digging box");
+  await p.click('[name="photo_side"][value="left"]');
+  await p.click(".savebar .btn"); await wait(p, 1500);
+  const add = writes(sb, "page_sections", "POST")[0]?.body || {};
+  ok(add.page === "behind-the-scenes" && add.spot === spot && add.heading === "Getting the yard ready for at-home Sniffaris" && add.eyebrow === "In the works" && /## What's next/.test(add.body)
+    && add.links?.[0]?.url === "https://example.org/day-outs" && add.photo_side === "left" && /^https:\/\//.test(add.photo_url || "") && add.photo_alt === "A dog sniffing a digging box" && add.published === true,
+    "Add saves the section to that place: " + JSON.stringify(add).slice(0, 260));
+  ok(p.url().endsWith("/behind-the-scenes/"), "and goes back to the page");
+  await wait(p, 700);
+  const order = await p.$$eval("[data-sec], section[data-ps]", els => els.map(e => (e.dataset.ps ? "new" : e.dataset.sec)));
+  ok(order.indexOf("new") === order.indexOf(spot) + 1 && (await p.locator("section[data-ps] h2").innerText()) === "Getting the yard ready for at-home Sniffaris", "where the new section shows straight away, below that part");
+  ok(!p.errs.length, "sections on a page: no errors" + errors(p));
+  await ctx.close();
+}
+
+// ---------- the Sections screen, a place that's gone, and Recently deleted ----------
+{
+  const sb = fakeSupabase(), now = new Date().toISOString();
+  sb.D.page_sections.push({ id: "ps9", page: "behind-the-scenes", spot: "s.behind-the-scenes.00000000", eyebrow: null, heading: "Lost place" + XSS, body: null, photo_url: null, photo_frame: null, photo_alt: null,
+    photo_side: "right", links: [], published: true, publish_at: null, sort: 100, created_at: now, updated_at: now });
+  sb.D.content_history.push({ id: 9, at: now, tx: 109, tbl: "page_sections", op: "delete", row_key: "ps8", data: { id: "ps8", page: "about", spot: "s.about.00000000", heading: "An old section", links: [], published: true, sort: 100 }, by_email: "editor@example.com", restored_at: null });
+  const { ctx, p } = await newPage(browser, { sb, session: true });
+  await p.goto(E); await wait(p, 800);
+  ok(/1 section/.test(await p.locator('.tile[href="#/sections"]').innerText()), "the Sections tile counts them");
+  ok(/“Lost place<img[^”]*” needs a new place/.test(await p.locator(".todo").innerText()), "needs attention: a section whose place on the page was rewritten");
+  await p.goto(E + "#/sections"); await wait(p, 700);
+  ok((await p.locator('.pagepick a[href="/behind-the-scenes/?edit=sections"]').count()) === 1 && (await p.locator('.lhead a[href="#/sections/new"]').count()) === 1, "the screen opens a page with its Add buttons showing, or adds one here");
+  ok(/Needs a new place/i.test(await p.locator("ul.rows").innerText()), "the list flags the one that needs a new place");
+  await p.goto(E + "#/sections/ps9"); await wait(p, 700);
+  ok(/isn't on the page any more/.test(await p.locator("#f-spot option:checked").innerText()), "its form asks for a new place");
+  await p.selectOption("#f-page", "about"); await wait(p, 200);
+  const opts = await p.$$eval("#f-spot option", os => os.map(o => o.textContent));
+  ok(opts.length === 3 && opts[1] === "Just below the top of the page" && /the end of the page/.test(opts[2]), "picking another page lists that page's places: " + opts.join(" | "));
+  await p.goto(E + "#/deleted"); await wait(p, 700);
+  ok(/Section on a page/i.test(await p.locator("#app").innerText()) && /An old section/.test(await p.locator("#app").innerText()), "a deleted section shows in Recently deleted");
+  ok(!(await pwned(p)) && !p.errs.length, "Sections screen: no errors" + errors(p));
   await ctx.close();
 }
 

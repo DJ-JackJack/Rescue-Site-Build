@@ -4,7 +4,8 @@
 // Build the site first, as described in edit.test.mjs, then:
 //   node tests/site.test.mjs
 // Prints PASS or FAIL for each check, and exits 1 if any failed.
-import { fakeSupabase, setup, newPage, ok, report, wait, overflow, pwned, errors, fixture, SB, ago } from "./fake-supabase.mjs";
+import fs from "node:fs";
+import { fakeSupabase, setup, newPage, ok, report, wait, overflow, pwned, errors, fixture, SB, ago, XSS } from "./fake-supabase.mjs";
 
 const { B, browser, close } = await setup(8795);
 const text = (p, sel) => p.locator(sel).first().innerText();
@@ -782,6 +783,66 @@ const human = "Object.defineProperty(navigator, 'webdriver', { get: () => false 
   ok(await p.locator("#editmenu").isVisible() && (await p.locator('#editmenu a[href="/edit/#/animals"]').count()) === 1, "its menu links to this page's lists in the editor");
   await p.click("[data-pens]"); await wait(p, 400);
   ok((await p.locator("[data-edit] .pen, .pen").count()) > 0 || /Done editing/.test(await text(p, "[data-editfab]")), "Edit things on this page puts a pencil on each animal");
+  await ctx.close();
+}
+
+// ---------- sections added from the edit page ----------
+// The places on Behind the Scenes a section can go (below the top, below each section), as the build marked them.
+const secKeys = [...fs.readFileSync(new URL("../_site/behind-the-scenes/index.html", import.meta.url), "utf8").matchAll(/data-sec="([^"]+)"/g)].map(m => m[1]);
+const sectionRow = (id, more) => ({ id, page: "behind-the-scenes", spot: secKeys[1], eyebrow: null, heading: "Section " + id, body: null, photo_url: null, photo_frame: null, photo_alt: null,
+  photo_side: "right", links: [], published: true, publish_at: null, sort: 100, created_at: new Date(Date.now() - 864e5).toISOString(), updated_at: "2026-12-10T00:00:00Z", ...more });
+const withSections = () => {
+  const sb = fakeSupabase();
+  sb.D.page_sections.push(
+    sectionRow("ps1", { eyebrow: "In the works", heading: "Getting the yard ready" + XSS, body: "We're building a sniff garden. " + XSS + "\n\n## What's next\nMore digging spots.",
+      photo_url: "assets/photos/dog-tyce.jpg", photo_alt: "A dog sniffing", photo_side: "left",
+      links: [{ label: "Day-out programs", url: "http://127.0.0.1:8795/sniffari/" }, { label: "A shelter", url: "https://example.org/shelter" }, { label: "Bad", url: "javascript:alert(1)" }] }),
+    sectionRow("ps2", { heading: "Second in the same place", sort: 200 }),
+    sectionRow("ps3", { heading: "Hidden section", published: false }),
+    sectionRow("ps4", { heading: "Later section", publish_at: new Date(Date.now() + 2 * 864e5).toISOString() }),
+    sectionRow("ps5", { spot: "s.behind-the-scenes.00000000", heading: "A place that's gone" }),
+    sectionRow("ps6", { page: "about", heading: "For another page" }));
+  return sb;
+};
+{
+  ok(secKeys.length === 3, "Behind the Scenes has 3 places a section can go");
+  const { ctx, p } = await open("behind-the-scenes/", { sb: withSections() });
+  const order = await p.$$eval("[data-sec], section[data-ps]", els => els.map(e => e.dataset.ps || e.dataset.sec));
+  ok(order.join() === [secKeys[0], secKeys[1], "ps1", "ps2", secKeys[2]].join(), "sections saved since the build show below the part they were added under, in order: " + order.join(", "));
+  ok(!/Hidden section|Later section|A place that's gone|For another page/.test(await p.locator("main").innerText()), "hidden ones, ones waiting for their time, ones whose place is gone and other pages' don't show");
+  const sec = p.locator('section[data-ps="ps1"]');
+  ok((await sec.locator("h2").innerText()) === "Getting the yard ready" + XSS && (await sec.locator(".eyebrow").innerText()).toLowerCase() === "in the works", "its heading and small label, as plain text");
+  ok((await sec.locator(".addsec-words p").count()) === 2 && (await sec.locator(".addsec-words h3").innerText()) === "What's next", "its words in paragraphs, with ## as a smaller heading");
+  ok((await sec.locator("figure img").getAttribute("src")) === "/assets/photos/dog-tyce.jpg" && (await sec.locator("figure img").getAttribute("alt")) === "A dog sniffing", "its photo, with its description");
+  const links = await sec.locator(".btns a").evaluateAll(as => as.map(a => [a.textContent.trim(), a.getAttribute("href"), a.target]));
+  ok(links.length === 2 && links[0][1] === "http://127.0.0.1:8795/sniffari/" && links[0][2] === "" && links[1][1] === "https://example.org/shelter" && links[1][2] === "_blank",
+    "its buttons: this site's own page in the same tab, elsewhere in a new one, and no javascript: link: " + JSON.stringify(links));
+  const below = await p.evaluate(k => getComputedStyle(document.querySelector(`[data-sec="${k}"]`)).paddingTop, secKeys[2]);
+  ok((await p.evaluate(() => getComputedStyle(document.querySelector('section[data-ps="ps1"]')).paddingTop)) === "0px" && below === "0px", "spaced like the page's own sections");
+  await clean(p, "Behind the Scenes with sections");
+  await ctx.close();
+}
+{
+  const { ctx, p } = await newPage(browser, { sb: withSections(), phone: false });
+  await p.goto(B + "behind-the-scenes/"); await wait(p, 900);
+  const [pic, words] = await Promise.all(['section[data-ps="ps1"] figure', 'section[data-ps="ps1"] h2'].map(sel => p.locator(sel).boundingBox()));
+  ok(pic && words && pic.x < words.x && Math.abs(pic.y - words.y) < 300, "on a computer, a photo picked for the left sits left of the words");
+  await ctx.close();
+}
+{
+  const { ctx, p } = await open("behind-the-scenes/", { sb: withSections(), session: true });
+  await p.click("[data-editfab]"); await wait(p, 200);
+  ok((await p.locator("#editmenu [data-secmode]").count()) === 1, "an editor's Edit menu offers Sections on this page");
+  await p.click("[data-secmode]"); await wait(p, 400);
+  const adds = await p.$$eval("a.secadd", as => as.map(a => a.getAttribute("href")));
+  ok(adds.length === 3 && adds.every((h, i) => h === `/edit/#/sections/new?page=behind-the-scenes&spot=${encodeURIComponent(secKeys[i])}&back=%2Fbehind-the-scenes%2F`),
+    "it puts “Add a section here” below the top and below each section, each opening the editor for that place");
+  ok(await p.$eval('section[data-ps="ps2"]', el => el.nextElementSibling?.classList.contains("secadd-row")), "below the sections already added there, so a new one goes under them");
+  ok((await p.locator('section[data-ps="ps1"] > a.ppfix').getAttribute("href")) === "/edit/#/sections/ps1?back=%2Fbehind-the-scenes%2F", "each added section gets a link to change it");
+  ok((await text(p, "[data-editfab]")) === "✓ Done with sections", "the Edit button says Done");
+  await p.click("[data-editfab]"); await wait(p, 200);
+  ok(!(await p.locator(".secadd, section[data-ps] > .ppfix").count()) && (await text(p, "[data-editfab]")) === "✎ Edit", "Done takes them away");
+  ok(!p.errs.length && !(await overflow(p)), "sections mode: no errors, and it fits a phone" + errors(p));
   await ctx.close();
 }
 
