@@ -144,6 +144,16 @@ The Send a Photo page (`site/pages/send-a-photo.html`) asks visitors for photos 
 - Deleting removes the image and the row for good (no history is kept), as the Privacy page says. Backups leave the table out.
 - Credits: a sender can give a name to be credited as (`credit`). It's never copied anywhere on its own: an editor types it into the pair's `photo_credit` ("Photo by", migration `20261121_zzz_game_photo_credits.sql`). It shows under the photo when the pair is matched, and in the Send a Photo page's thank-you list, only while the pair is switched on and has a photo.
 
+## Videos sent for reactions
+
+The Send a Video page (`site/pages/send-a-video.html`, /send-a-video/) lets people send Taea a link to a video for her reaction episodes, without anyone's personal email or phone number going public. No menu or page links to it yet; it's in the sitemap. Its wording is editable in Wording like any page. Migration: `20261217_video_submissions.sql`.
+
+- `video_submissions`: `video_url` (http or https only, up to 500 characters), `made_by`, `credit` (the name they'd like to be credited as), `note`, `email`, `own_or_ok` and `react_ok` (both must be true), `handled`, `handled_at`, `notified_at`. Only editors can read it, and editors can change only `handled` and `handled_at`.
+- The form posts to `submit_video(...)` (anon only), which checks the link, the email, both yeses and the lengths, and allows 5 an hour per email and 40 an hour overall. The page's third box (13 or older, or a parent) is checked by the browser only. The video file itself is never sent or stored, only the link.
+- **Nothing sent ever shows on the site.** The edit page's **Reaction videos** screen (`#/reactions`) lists them, new first, with Watch it, Ask them a question (email), Mark done, Move back to new and Delete (for good; no history is kept). Waiting ones are also under Needs attention.
+- A new one sends the editors a phone alert: the `video_notify` trigger calls `notify-message` with `{"action":"video"}`, and it announces each once (`video_claim`), naming only the credit, or who made it if no credit was given.
+- A nightly job (`clear-old-video-links`, 7:29 UTC) deletes ones marked done more than 90 days ago, as the Privacy page says. Backups leave the table out.
+
 ## Supporters and fan art
 
 - `supporters`: the Supporters page. `name` (as they'd like it shown), `tier` (optional, shown under the name), `published`, `sort`. Only people who asked to be listed; nothing comes from Patreon on its own. While none are shown, the build leaves out the links to the page (`data-supporters-link`: the menu, the footer and Behind the Scenes), and `twin-squawk/stamp.txt` ends in " no-supporters", so the 10-minute check (`tools/posts-changed.mjs`) rebuilds the site once the first one is added.
@@ -236,6 +246,7 @@ Editors can get a phone notification for each new message, and when something sc
 
 - **Signing up a device:** edit page → Settings → **Turn on notifications**. The browser signs up with its push service (Google, Apple, Mozilla or Microsoft) and the sign-up is saved in `push_subscriptions` (editors only). iPhones and iPads only allow this for web apps on the Home Screen. `site/edit-sw.js`, published as `/edit/sw.js`, shows the notifications and opens Messages (or Scheduled, for something that went live) when one is tapped. The two kinds use their own push `Topic` and notification tag, so one never replaces the other.
 - **Sending:** after each new message, the trigger `messages_notify` asks the Edge Function `notify-message` (`supabase/functions/notify-message/`) to announce it, through `pg_net`, so the form never waits and a problem there can't lose a message. The function trusts nothing in the call: `push_claim` marks the messages not yet announced (`messages.notified_at`) and returns only their topic and name. Each notification is encrypted for the device it goes to, and says the topic and who it's from, never the message. Devices that turned notifications off are forgotten automatically.
+- **Fan art, game photos and reaction videos:** see their sections above. Each kind has its own push `Topic` and notification tag, and opens its own screen when tapped.
 - **Things going live:** see "Going live at a set time" above. The notification names what went live ("Twin Squawk: …"), or how many things did.
 - **Keys:** the function makes its VAPID keys on first use and keeps them in `push_state`, which only the server can read. Nobody has to handle them.
 - **If notifications stop:** open Settings on that device and tap **Send a test**. If the test doesn't arrive, turn them off and on again there. The function's logs are in the Supabase dashboard under Edge Functions → notify-message → Logs.

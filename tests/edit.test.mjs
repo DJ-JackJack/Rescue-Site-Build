@@ -123,6 +123,7 @@ async function signIn(p, password = "right-pass") {
   const tiles = await p.$$eval(".tile", ts => Object.fromEntries(ts.map(t => [t.getAttribute("href"), t.innerText.replace(/\s+/g, " ").trim()])));
   ok(/1 new/.test(tiles["#/messages"]) && /15 animals/.test(tiles["#/animals"]) && /3 active goals/.test(tiles["#/goals"]), "tiles count what's in each: messages, animals, active goals " + [tiles["#/messages"], tiles["#/animals"], tiles["#/goals"]].join(" / "));
   ok(/1 waiting/.test(tiles["#/fanart"]) && /3 names/.test(tiles["#/supporters"]), "the fan art tile says what's waiting; supporters counts names");
+  ok(/1 video sent for reactions/.test(todo) && /Reaction videos 1 new/.test(tiles["#/reactions"]), "needs attention: a video sent for a reaction, and its tile says so: " + tiles["#/reactions"]);
   ok(/12 views this week/.test(tiles["#/visitors"]), "the visitors tile has this week's views: " + tiles["#/visitors"]);
   ok(Object.keys(tiles).length >= 20, "a tile for every section and screen (" + Object.keys(tiles).length + ")");
   // one tap: still available
@@ -484,6 +485,34 @@ async function signIn(p, password = "right-pass") {
   await p.locator('.msg [data-act="msg-delete"]').first().click(); await wait(p, 700);
   ok(/Delete this message\?/.test(p.dialogs.at(-1)) && sb.D.messages.length === 1, "Delete asks, then deletes the message");
   ok(!(await pwned(p)) && !p.errs.length, "messages: no errors" + errors(p));
+  await ctx.close();
+}
+
+// ---------- reaction videos: links sent through the Send a Video page ----------
+{
+  const { ctx, p, sb } = await newPage(browser, { session: true });
+  await p.goto(E + "#/reactions"); await wait(p, 700);
+  const v = p.locator(".msg").first();
+  ok((await p.locator(".msg").count()) === 1 && /Sam<img/.test(await v.locator("h2").innerText()), "New shows the new video, the credit they asked for as plain text");
+  const txt = await v.innerText();
+  ok(/My cousin<img/.test(txt) && /good part is at 0:45 <img/.test(txt) && /sam@example\.com/.test(txt), "with who made it, their note and their email, as plain text");
+  ok((await v.locator('a[href="https://example.org/watch?v=snow"][target="_blank"]').count()) === 2 && /Watch it/.test(txt), "Watch it opens the video in a new tab");
+  ok((await v.locator('a[href^="mailto:sam@example.com"]').count()) === 1, "Ask them a question opens an email to them");
+  ok(!/approve|publish|show it/i.test(await p.locator("#app").innerText()), "there is no way to put it on the site from here");
+  await v.locator('[data-act="vid-done"]').click(); await wait(p, 700);
+  const done = sb.D.video_submissions.find(x => x.id === "vs1");
+  ok(done.handled === true && Date.now() - new Date(done.handled_at) < 60e3 && /No new videos/.test(await p.locator("#app").innerText()), "Mark done moves it out of New, noting when");
+  const w = sb.writes().filter(x => x.table === "video_submissions" && x.method === "PATCH");
+  ok(w.length === 1 && Object.keys(w[0].body).sort().join() === "handled,handled_at", "and changes only whether it's done, and when");
+  await p.goto(E + "#/reactions/done"); await wait(p, 600);
+  ok((await p.locator(".msg").count()) === 2 && /No name given/.test(await p.locator(".msg").nth(1).innerText()), "Done shows the handled ones");
+  ok(!(await p.locator('#app a[href^="javascript:"]').count()) && /javascript:alert/.test(await p.locator(".msg").nth(1).innerText()), "a link that isn't http(s) shows as text, never as a link");
+  await p.locator('.msg [data-act="vid-undo"]').first().click(); await wait(p, 700);
+  ok(sb.D.video_submissions.find(x => x.id === "vs1").handled === false && sb.D.video_submissions.find(x => x.id === "vs1").handled_at === null, "Move back to new undoes it");
+  await p.goto(E + "#/reactions/all"); await wait(p, 600);
+  await p.locator('.msg [data-act="vid-delete"]').first().click(); await wait(p, 700);
+  ok(/Delete this video for good\?/.test(p.dialogs.at(-1)) && sb.D.video_submissions.length === 1, "Delete asks, then deletes it");
+  ok(!(await pwned(p)) && !p.errs.length, "reaction videos: no errors" + errors(p));
   await ctx.close();
 }
 

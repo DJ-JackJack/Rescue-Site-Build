@@ -554,6 +554,42 @@ $$("form[data-form]").forEach(form => form.addEventListener("submit", async e =>
   } finally { btn.disabled = false; }
 }));
 
+/* ---------- Send a Video: links to videos for reaction episodes ----------
+   Goes to the write-only submit_video function. What's sent stays private: only editors see it, on the edit page's
+   Reaction videos screen. */
+$$("form[data-video-form]").forEach(form => form.addEventListener("submit", async e => {
+  e.preventDefault();
+  const msg = $(".formmsg", form), btn = $("button[type=submit]", form);
+  const fd = new FormData(form), val = k => String(fd.get(k) || "").trim() || null;
+  const thanks = () => t("js.video.thanks", "Thank you! Your video reached {name}. If she reacts to it, you'll be credited the way you asked.", { name: WHO });
+  if (fd.get("website")) { form.reset(); msg.className = "formmsg is-ok"; msg.textContent = thanks(); return; } // bot trap
+  btn.disabled = true; msg.className = "formmsg"; msg.textContent = t("js.form.sending", "Sending…");
+  try {
+    let r;
+    try {
+      r = await fetch(`${S.supabaseUrl}/rest/v1/rpc/submit_video`, {
+        method: "POST", headers: { apikey: S.supabaseKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ p_url: val("url"), p_email: val("email"), p_made_by: val("made_by"), p_credit: val("credit"), p_note: val("note"),
+          p_own_or_ok: fd.get("own") === "yes", p_react_ok: fd.get("react") === "yes" }),
+      });
+    } catch { throw new Error("fail"); }
+    if (!r.ok) {
+      const why = await r.text();
+      throw new Error(/slow down/.test(why) ? "slow" : /bad email/.test(why) ? "email" : /bad link/.test(why) ? "link" : /needs ok/.test(why) ? "ok" : "fail");
+    }
+    form.reset();
+    msg.className = "formmsg is-ok"; msg.textContent = thanks();
+  } catch (err) {
+    msg.className = "formmsg is-err";
+    msg.textContent = ({
+      slow: () => t("js.video.slow", "That's a lot of videos in the last hour. Please try again later."),
+      email: () => t("js.form.email", "That email address doesn't look right. Please check it."),
+      link: () => t("js.video.link", "That link doesn't look right. It should start with https://"),
+      ok: () => t("js.video.ok", "Please tick the boxes under \"Before you send\" first."),
+    }[err.message] || (() => t("js.video.failed", "Couldn't send right now. Please try again, or send the link to {name} on TikTok or Instagram.", { name: WHO })))();
+  } finally { btn.disabled = false; }
+}));
+
 /* ---------- hanging photo wall (homepage navigation) ---------- */
 /* Each layout lists which photo (by its place in the HTML list) hangs on each strand, top to bottom.
    Rows read left to right in list order, so the reading order matches what's on screen. */

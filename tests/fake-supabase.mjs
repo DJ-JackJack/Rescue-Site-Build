@@ -14,7 +14,7 @@ export const fixture = name => new URL(`./fixtures/${name}`, import.meta.url).pa
 const iso = ms => new Date(ms).toISOString();
 
 // rows only signed-in editors can read
-const PRIVATE = ["messages", "content_history", "page_views", "visit_sources", "missed_pages", "push_subscriptions", "fanart_submissions", "game_photo_submissions", "link_checks"];
+const PRIVATE = ["messages", "content_history", "page_views", "visit_sources", "missed_pages", "push_subscriptions", "fanart_submissions", "game_photo_submissions", "link_checks", "video_submissions"];
 // tables whose deletes land in Recently deleted (content_history), as the keep_history trigger does
 const HISTORY = ["animals", "goals", "goal_bars", "events", "collabs", "partners", "sniffari_programs", "foster_programs", "adventures", "videos", "places",
   "page_photos", "page_sections", "help_resources", "articles", "fanart", "supporters", "messages", "game_situations", "match_pairs", "game_questions", "game_art", "game_scenarios", "checked_by"];
@@ -128,6 +128,12 @@ export function seed() {
     ],
     game_photo_submissions: [
       { id: "gp1", image_path: "g1.jpg", w: 64, h: 48, pair_id: "mp1", pair_title: "The Whale Eye" + XSS, note: "She'd just heard thunder " + XSS, credit: "Robin" + XSS, email: "robin@example.com", created_at: iso(Date.now() - 7200e3), notified_at: null },
+    ],
+    // videos sent for reaction episodes (supabase/migrations/20261217_video_submissions.sql): one new, one done (with a
+    // link the real table would refuse, to check it never becomes a link)
+    video_submissions: [
+      { id: "vs1", video_url: "https://example.org/watch?v=snow", made_by: "My cousin" + XSS, credit: "Sam" + XSS, note: "Her first snow. The good part is at 0:45 " + XSS, email: "sam@example.com", own_or_ok: true, react_ok: true, handled: false, handled_at: null, created_at: iso(Date.now() - 1800e3), notified_at: null },
+      { id: "vs2", video_url: "javascript:alert(1)", made_by: null, credit: null, note: null, email: "old@example.com", own_or_ok: true, react_ok: true, handled: true, handled_at: "2026-11-01T15:00:00Z", created_at: "2026-10-30T15:00:00Z", notified_at: null },
     ],
     messages: [
       { id: "m1", topic: "help", name: "Pat" + XSS, email: "pat@example.com", body: "Line one\nLine two " + XSS, details: { want: ["features", XSS], link: "https://example.org/x" }, page: "/help/", handled: false, created_at: iso(Date.now()) },
@@ -350,6 +356,17 @@ export function fakeSupabase(opts = {}) {
         log.push({ submit: b });
         if (opts.submitReply) return json(opts.submitReply.status, opts.submitReply.body);
         D.messages.push({ id: "m" + (D.messages.length + 10), topic: b.p_topic, name: b.p_name, email: b.p_email, body: b.p_body, details: b.p_details, page: b.p_page, handled: false, created_at: new Date().toISOString() });
+        return empty();
+      }
+      if (table === "rpc/submit_video") { // the same checks as the real one
+        const b = body(), url = String(b.p_url || "").trim();
+        log.push({ video: b });
+        if (opts.videoReply) return json(opts.videoReply.status, opts.videoReply.body);
+        const no = message => json(400, { code: "P0001", message });
+        if (!/^https?:\/\/\S+$/i.test(url) || url.length > 500) return no("bad link");
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(b.p_email || "")) return no("bad email");
+        if (!b.p_own_or_ok || !b.p_react_ok) return no("needs ok");
+        D.video_submissions.push({ id: "vs" + (D.video_submissions.length + 10), video_url: url, email: b.p_email, made_by: b.p_made_by, credit: b.p_credit, note: b.p_note, own_or_ok: true, react_ok: true, handled: false, handled_at: null, created_at: new Date().toISOString(), notified_at: null });
         return empty();
       }
       if (table === "rpc/is_admin") return json(200, admin);
