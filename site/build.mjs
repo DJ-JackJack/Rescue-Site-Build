@@ -3,6 +3,8 @@
 //
 // Each file in site/pages/ starts with a one-line JSON header in an HTML comment:
 //   <!--{"title":"Shelter Goals","description":"...","nav":"goals","path":"shelter-goals/"}-->
+// Add "noindex":true to keep a page out of search engines and the sitemap while it's on the shelf (Send a Photo, for
+// now); it's still built and works for anyone with its address.
 // The rest of the file is the page body. site/layout.html wraps it with the header,
 // menu and footer. In any file, {{base}} becomes the site's root URL and
 // {{asset:name}} becomes a cache-busted link to site/assets/name, and {{owner}} / {{owner_first}}
@@ -27,6 +29,8 @@
 //   PAGE_PHOTOS_FILE a JSON file of page_photos rows to build with instead of reading the table, for tests.
 //   ARTICLES_FILE  a JSON file of Twin Squawk posts to build with instead of reading the live ones, for tests.
 //   PAGE_SECTIONS_FILE a JSON file of page_sections rows to build with instead of reading the table, for tests.
+//   SUPPORTERS_FILE a JSON file of supporters rows, for tests: an empty list builds the site as if nobody is on the
+//                  Supporters page yet, so the links to it are left out.
 //
 // Photos added to the pages (page_photos) are built in the same way: site/photospots.mjs marks every spot a photo
 // can go, the edit page gets the list, and saved photos are put in. site.js puts in anything saved since.
@@ -44,7 +48,7 @@ import { fileURLToPath } from "node:url";
 import { annotate, blockHTML, esc as escText, scriptPhrases } from "./wording.mjs";
 import { markSpots, bakePhotos } from "./photospots.mjs";
 import { markSections, bakeSections } from "./sectionspots.mjs";
-import { livePosts, postsStamp, SLUG } from "./posts.mjs";
+import { livePosts, SLUG, anySupporters, siteStamp } from "./posts.mjs";
 import { createRequire } from "node:module";
 
 const SRC = path.dirname(fileURLToPath(import.meta.url));
@@ -124,6 +128,16 @@ async function savedSections() {
 }
 const sectionRows = await savedSections();
 
+// Whether anyone is on the Supporters page. Until someone is, the links to it are left out of the menu, the footer and
+// Behind the Scenes (the page stays, for anyone with its address). If it can't be read, the links stay.
+async function supportersShown() {
+  if (process.env.SUPPORTERS_FILE) return JSON.parse(fs.readFileSync(process.env.SUPPORTERS_FILE, "utf8")).length > 0;
+  try { return await anySupporters(CONFIG.supabaseUrl, CONFIG.supabaseKey); }
+  catch (e) { console.warn(`! supporters not loaded (${e.message}); keeping the links to their page`); return null; }
+}
+const haveSupporters = await supportersShown();
+const dropSupporterLinks = html => html.replace(/<(li|p)\b[^>]*>\s*<a\b[^>]*\bdata-supporters-link\b[^>]*>[\s\S]*?<\/a>\s*<\/\1>/g, "");
+
 // The live Twin Squawk posts. If they can't be read, the posts get no pages of their own this time (their addresses
 // still open them on the Twin Squawk page), and the stamp says so, so the next check builds them.
 async function posts() {
@@ -132,6 +146,15 @@ async function posts() {
   catch (e) { console.warn(`! Twin Squawk posts not loaded (${e.message}); building without their own pages`); return null; }
 }
 const postRows = await posts();
+// A post's own page is the Twin Squawk page with that post open, so its main heading (h1) is the post's title, for
+// Google and screen readers: the post's heading in the reader becomes the h1, already filled in, and the page's own
+// "News from the flock." stays on the page looking just the same (class ph1) but is no longer the main heading.
+function postBody(html, p) {
+  const out = html.replace(/<h1(\s[^>]*)?>([\s\S]*?)<\/h1>/, (m, a = "", inner) => `<p class="ph1"${a}>${inner}</p>`)
+    .replace('<h2 id="sqname"></h2>', () => `<h1 id="sqname">${escText(p.title)}</h1>`);
+  if ((out.match(/<h1[\s>]/g) || []).length !== 1 || !out.includes('<h1 id="sqname">')) throw new Error("twin-squawk.html: a post's page needs the page's <h1> and the reader's <h2 id=\"sqname\"></h2>");
+  return out;
+}
 
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
@@ -252,16 +275,17 @@ for (const file of fs.readdirSync(pagesDir).filter(f => f.endsWith(".html")).sor
   const squawk = scope === "twin-squawk" && postRows ? postRows : [];
   const site = { ...CONFIG, page: "/" + (meta.path === "404" ? "404" : meta.path || ""), scope, t: scriptSaved, pp: PP.stamp(photos), ps: PS.stamp(sections), ...(saved[items[0].key] ? { titleOrig: tab } : {}),
     ...(scope === "twin-squawk" ? { posts: squawk.map(p => p.slug) } : {}) };
-  const make = (title, description, socialTags, site) => {
+  const make = (title, description, socialTags, site, content = body) => {
     let html = layout
       .replace("{{title}}", escText(title))
       .replace("{{description}}", escText(description))
-      .replace("{{robots}}", PREVIEW ? '<meta name="robots" content="noindex, nofollow">' : "")
+      .replace("{{robots}}", PREVIEW || meta.noindex ? '<meta name="robots" content="noindex, nofollow">' : "")
       .replace("{{social}}", () => socialTags)
       .replace("{{preview}}", PREVIEW ? '<div class="preview" role="note"><b>PREVIEW</b> · This site isn\'t launched yet.</div>' : "")
       .replace("{{config}}", () => `<script>window.SITE=${JSON.stringify(site).replace(/</g, "\\u003c")};</script>`)
       .replace("{{bodyclass}}", esc(meta.bodyclass || ""))
-      .replace("{{content}}", () => body);
+      .replace("{{content}}", () => content);
+    if (haveSupporters === false) html = dropSupporterLinks(html);
     if (meta.nav) html = html.replaceAll(`data-nav="${meta.nav}"`, `data-nav="${meta.nav}" aria-current="page"`);
     const left = html.match(/\{\{[^}]*\}\}/);
     if (left) throw new Error(`${file}: unfilled placeholder ${left[0]}`);
@@ -274,18 +298,18 @@ for (const file of fs.readdirSync(pagesDir).filter(f => f.endsWith(".html")).sor
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   fs.writeFileSync(outFile, html);
   built.push("/" + (meta.path === "404" ? "404.html" : meta.path || ""));
-  if (meta.path !== "404") { pageUrls.push(SITE_URL + (meta.path || "")); pageNames.push({ path: "/" + (meta.path || ""), title: fill(meta.title) }); }
+  if (meta.path !== "404") { if (!meta.noindex) pageUrls.push(SITE_URL + (meta.path || "")); pageNames.push({ path: "/" + (meta.path || ""), title: fill(meta.title) }); }
   // each live Twin Squawk post: this page with that post open, and the post's own link preview
   for (const p of squawk) {
     const at = `${meta.path}${p.slug}/`, blurb = postBlurb(p) || description;
-    const own = make(`${p.title} · TheTerr0rTw!ns`, blurb, social({ ...meta, path: at }, p.title, blurb, { photo: postPhoto(p), time: p.publish_at || p.created_at }), { ...site, page: "/" + at, post: p.slug });
+    const own = make(`${p.title} · TheTerr0rTw!ns`, blurb, social({ ...meta, path: at }, p.title, blurb, { photo: postPhoto(p), time: p.publish_at || p.created_at }), { ...site, page: "/" + at, post: p.slug }, postBody(body, p));
     fs.mkdirSync(path.join(OUT, at), { recursive: true });
     fs.writeFileSync(path.join(OUT, at, "index.html"), collectText(own, "/" + at, items, true));
     built.push("/" + at);
     pageUrls.push(SITE_URL + at);
     pageNames.push({ path: "/" + at, title: `Twin Squawk: ${p.title}` });
   }
-  if (scope === "twin-squawk") fs.writeFileSync(path.join(OUT, meta.path, "stamp.txt"), (postRows ? postsStamp(postRows) : "not loaded") + "\n");
+  if (scope === "twin-squawk") fs.writeFileSync(path.join(OUT, meta.path, "stamp.txt"), (postRows ? siteStamp(postRows, haveSupporters) : "not loaded") + "\n");
 }
 
 // the edit page (/edit/): its own page, not linked from the site, never indexed

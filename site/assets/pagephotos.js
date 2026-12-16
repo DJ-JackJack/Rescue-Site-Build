@@ -39,17 +39,30 @@
   }
   const frameCSS = f => Object.entries(frameStyle(f)).map(([k, v]) => `${k.replace(/[A-Z]/g, c => "-" + c.toLowerCase())}:${v}`).join(";");
 
+  /* Small copies. The edit page saves a small copy beside each photo it uploads (….jpg gets ….sm.jpg, about 480 pixels
+     on its short side), for the places a photo shows small: animal cards, place cards, the tiles of a row or montage.
+     small(url, framing) is that copy's address, or "" where there isn't meant to be one (a photo that came with the
+     site, one from elsewhere, or one zoomed in so far the small copy would look soft). An <img> showing a small copy
+     keeps the full one in data-full, and BACK switches to it if the small copy isn't there (one not made yet). */
+  const SMALL = /^https:\/\/[^?#]+\/storage\/v1\/object\/public\/photos\/[^?#]+\.jpg$/;
+  const small = (u, f) => (SMALL.test(u || "") && !/\.sm\.jpg$/.test(u) && (frame(f)?.z || 1) <= 1.5 ? u.replace(/\.jpg$/, ".sm.jpg") : "");
+  const smallName = name => name.replace(/\.jpg$/, ".sm.jpg"); // the small copy's file name, for the edit page
+  const BACK = "if(this.dataset.full){this.src=this.dataset.full;this.removeAttribute('data-full')}";
+
   // Shapes a full width, small or beside-the-text photo can be cut to (width ÷ height); "original" is the photo's own.
   const SHAPES = { square: 1, wide: 16 / 9, tall: 4 / 5 }, RATIOS = { square: "1/1", wide: "16/9", tall: "4/5" };
   const shapeCSS = row => (["full", "small", "left", "right"].includes(row.layout) && RATIOS[row.shape] ? `aspect-ratio:${RATIOS[row.shape]};object-fit:cover;` : "");
-  const img = (p, style, base) => `<img src="${esc(src(p.url, base))}" alt="${esc(p.alt || "")}"${size(p)}${style ? ` style="${esc(style)}"` : ""} loading="lazy" decoding="async">`;
+  const img = (p, style, base, tile = false) => {
+    const full = src(p.url, base), sm = tile ? small(full, p) : "";
+    return `<img src="${esc(sm || full)}"${sm ? ` data-full="${esc(full)}" onerror="${esc(BACK)}"` : ""} alt="${esc(p.alt || "")}"${size(p)}${style ? ` style="${esc(style)}"` : ""} loading="lazy" decoding="async">`;
+  };
 
   // One spot's photo (or row or montage of photos), or "" if there's nothing to show. Their photos open larger when tapped.
   function figure(row, base) {
     const list = pics(row);
     if (!list.length || !LAYOUTS.includes(row.layout)) return "";
     const inner = MANY.includes(row.layout)
-      ? `<ul>${list.map((p, i) => `<li><button type="button" data-pp-open="${i}">${img(p, frameCSS(p), base)}</button></li>`).join("")}</ul>`
+      ? `<ul>${list.map((p, i) => `<li><button type="button" data-pp-open="${i}">${img(p, frameCSS(p), base, !(row.layout === "montage" && i === 0))}</button></li>`).join("")}</ul>`
       : img(list[0], shapeCSS(row) + frameCSS(list[0]), base);
     return `<figure class="pp pp-${row.layout}" data-pp="${esc(row.id)}">${inner}${row.caption ? `<figcaption>${esc(row.caption)}</figcaption>` : ""}</figure>`;
   }
@@ -83,6 +96,6 @@
   // What's saved for a page, in short, so site.js can tell whether the built page already has it.
   const stamp = rows => rows.map(r => `${r.id}@${r.updated_at}`).sort().join(" ");
 
-  const api = { MANY, figure, swap, swapCSS, plan, stamp, safe, src, side, sideOpen, TEXT_OPEN, leadIn, frame, frameStyle, frameCSS, SHAPES };
+  const api = { MANY, figure, swap, swapCSS, plan, stamp, safe, src, side, sideOpen, TEXT_OPEN, leadIn, frame, frameStyle, frameCSS, SHAPES, small, smallName, BACK };
   if (typeof module === "object" && module.exports) module.exports = api; else window.PagePhotos = api;
 })();

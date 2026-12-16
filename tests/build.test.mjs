@@ -4,6 +4,7 @@
 //   node tests/build.test.mjs
 // Prints PASS or FAIL for each check, and exits 1 if any failed.
 import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -18,7 +19,8 @@ const exists = p => fs.existsSync(path.join(OUT, p));
 function build(env) {
   return execFileSync(process.execPath, [path.join(ROOT, "site", "build.mjs")], { cwd: ROOT, env: { ...process.env, SITE_BASE: "/", ...env }, encoding: "utf8" });
 }
-const plain = { SITE_TEXT_FILE: FIX("no-wording.json"), PAGE_PHOTOS_FILE: FIX("none.json"), ARTICLES_FILE: FIX("none.json"), PAGE_SECTIONS_FILE: FIX("none.json") };
+// SUPPORTERS_FILE: someone on the Supporters page, so the links to it stay (the launched build below has nobody)
+const plain = { SITE_TEXT_FILE: FIX("no-wording.json"), PAGE_PHOTOS_FILE: FIX("none.json"), ARTICLES_FILE: FIX("none.json"), PAGE_SECTIONS_FILE: FIX("none.json"), SUPPORTERS_FILE: FIX("supporters.json") };
 
 // ---------- a plain preview build: the pages' own words ----------
 const out = build(plain);
@@ -29,6 +31,9 @@ ok(pages.length >= 20 && pages.includes("/") && pages.includes("/fan-art/") && p
 ok(!pages.some(p => p.startsWith("/edit")), "the edit page isn't in the sitemap");
 const home = read("index.html");
 ok(/<meta name="robots" content="noindex, nofollow">/.test(home) && /PREVIEW/.test(home) && read("robots.txt").includes("Disallow: /"), "a preview build keeps search engines out and says PREVIEW");
+ok((home.match(/data-supporters-link/g) || []).length >= 2 && /data-supporters-link/.test(read("behind-the-scenes/index.html")), "with someone on the Supporters page, the menu, footer and Behind the Scenes link to it");
+ok(/aria-label="The Terror Twins with [^"]+, home"/.test(home) && /aria-label="The Terror Twins, home"/.test(home), "the header and footer names say what they are to screen readers");
+ok(/<meta name="description" content="[^"]*\(TheTerr0rTw!ns, the Terror Twins Flock\)/.test(home), "the home page's description has every name people search for her by");
 const editHtml = read("edit/index.html");
 ok(/noindex/.test(editHtml) && exists("edit/sw.js") && exists("edit/manifest.webmanifest"), "the edit page is built, hidden from search engines, with its app files");
 // every page: the config can't be broken out of, and every file it points to is there
@@ -82,7 +87,7 @@ const sections = json("sections.json", [
   S("ps4", { spot: "s.behind-the-scenes.00000000", heading: "A place that's gone" }),
   S("ps5", { page: "about", heading: "On another page's place" }),
 ]);
-build({ SITE_TEXT_FILE: wording, PAGE_PHOTOS_FILE: photos, ARTICLES_FILE: posts, PAGE_SECTIONS_FILE: sections, SITE_PREVIEW: "0", SITE_URL: "https://example.org/" });
+build({ SITE_TEXT_FILE: wording, PAGE_PHOTOS_FILE: photos, ARTICLES_FILE: posts, PAGE_SECTIONS_FILE: sections, SUPPORTERS_FILE: FIX("none.json"), SITE_PREVIEW: "0", SITE_URL: "https://example.org/" });
 const h2 = read("index.html");
 ok(!/noindex/.test(h2) && !/class="preview"/.test(h2), "a launched build has no PREVIEW banner and lets search engines in");
 const robots = read("robots.txt");
@@ -114,6 +119,26 @@ ok(/"post":"rocket-goes-to-the-beach"/.test(post), "and opens that post when it 
 const map = read("sitemap.xml");
 ok(map.includes("https://example.org/twin-squawk/rocket-goes-to-the-beach/") && map.includes("https://example.org/twin-squawk/no-photo-post/"), "the posts are in the sitemap");
 ok(/^[0-9a-f]+/.test(read("twin-squawk/stamp.txt")), "the build notes which posts it built, so a new one triggers a rebuild");
+const h1s = post.match(/<h1[\s>][\s\S]*?<\/h1>/g) || [];
+ok(h1s.length === 1 && /^<h1 id="sqname">Rocket goes to the beach &lt;img/.test(h1s[0]) && /<p class="ph1"[^>]*>/.test(post), "a post's page has one main heading, the post's title; the page's own big title looks the same but isn't one");
+ok(/<h1[\s>]/.test(read("twin-squawk/index.html")) && !/<h1 id="sqname">/.test(read("twin-squawk/index.html")), "the Twin Squawk page itself keeps its own main heading");
+// nobody on the Supporters page yet: no links to an empty page, and the stamp says so, so the first name brings them back
+ok(!/data-supporters-link|href="\/supporters\/"/.test(h2) && !/href="\/supporters\/"/.test(bts2) && exists("supporters/index.html"), "with nobody on the Supporters page, nothing links to it (the page is still there)");
+ok(/ no-supporters$/.test(read("twin-squawk/stamp.txt").trim()), "and the stamp notes it, so adding the first supporter rebuilds the site");
+const photoPage = read("send-a-photo/index.html");
+ok(/<meta name="robots" content="noindex/.test(photoPage) && !map.includes("/send-a-photo/"), "Send a Photo is still built, but kept out of search engines and the sitemap");
+
+// ---------- small copies of photos, for tiles and cards (site/assets/pagephotos.js) ----------
+const PP = createRequire(import.meta.url)("../site/assets/pagephotos.js");
+const ST = "https://x.supabase.co/storage/v1/object/public/photos/pages/stories/";
+const srcs = html => [...html.matchAll(/<img src="([^"]+)"(?: data-full="([^"]+)")?/g)].map(m => [m[1].replace(ST, ""), (m[2] || "").replace(ST, "")]);
+const mont = srcs(PP.figure({ id: "m1", layout: "montage", photos: [{ url: ST + "a.jpg" }, { url: ST + "b.jpg" }, { url: ST + "c.jpg", z: 3 }, { url: "assets/photos/dog-tyce.jpg" }] }, "/"));
+ok(JSON.stringify(mont) === JSON.stringify([["a.jpg", ""], ["b.sm.jpg", "b.jpg"], ["c.jpg", ""], ["/assets/photos/dog-tyce.jpg", ""]]),
+  "a montage's tiles use small copies (keeping the full photo to open), but not its big first tile, a photo zoomed in a lot, or one that came with the site: " + JSON.stringify(mont));
+const rowTiles = PP.figure({ id: "r1", layout: "row", photos: [{ url: ST + "a.jpg" }] }, "/");
+ok(srcs(rowTiles)[0][0] === "a.sm.jpg" && rowTiles.includes("onerror=\"if(this.dataset.full){this.src=this.dataset.full;this.removeAttribute(&#39;data-full&#39;)}\""), "a row's tiles do too, and switch to the full photo if the small copy isn't there");
+ok(srcs(PP.figure({ id: "f1", layout: "full", photos: [{ url: ST + "a.jpg" }] }, "/"))[0][0] === "a.jpg" && PP.small(ST + "a.png") === "" && PP.small(ST + "a.sm.jpg") === "" && PP.smallName("animals/x-y.jpg") === "animals/x-y.sm.jpg",
+  "a big photo uses the full one; there are no small copies of PNGs or of small copies");
 
 // ---------- back to the build the other tests use ----------
 build(plain);

@@ -2,13 +2,24 @@
 // start screen, lists and forms, photos, messages, wording, scheduling, fan art, recently deleted and visitors.
 // Build the site first, with test data and the root as its base:
 //   SITE_TEXT_FILE=tests/fixtures/no-wording.json PAGE_PHOTOS_FILE=tests/fixtures/none.json \
-//     ARTICLES_FILE=tests/fixtures/none.json PAGE_SECTIONS_FILE=tests/fixtures/none.json SITE_BASE=/ node site/build.mjs
+//     ARTICLES_FILE=tests/fixtures/none.json PAGE_SECTIONS_FILE=tests/fixtures/none.json SUPPORTERS_FILE=tests/fixtures/supporters.json SITE_BASE=/ node site/build.mjs
 //   node tests/edit.test.mjs
 // Prints PASS or FAIL for each check, and exits 1 if any failed.
-import { fakeSupabase, setup, newPage, ok, report, wait, overflow, pwned, errors, fixture, TODAY, XSS } from "./fake-supabase.mjs";
+import fs from "node:fs";
+import { fakeSupabase, setup, newPage, ok, report, wait, overflow, pwned, errors, fixture, TODAY, XSS, SB } from "./fake-supabase.mjs";
 
 const { B, browser, close } = await setup(8794);
 const E = B + "edit/";
+// a JPEG's width and height, from its header
+function jpegSize(buf) {
+  for (let i = 2; buf && i < buf.length - 9;) {
+    if (buf[i] !== 0xff) return [];
+    const m = buf[i + 1], len = buf.readUInt16BE(i + 2);
+    if (m >= 0xc0 && m <= 0xc3) return [buf.readUInt16BE(i + 7), buf.readUInt16BE(i + 5)];
+    i += 2 + len;
+  }
+  return [];
+}
 const toast = p => p.locator("#toast").innerText();
 const h1 = p => p.locator("#app h1").first().innerText();
 const writes = (sb, table, method) => sb.writes().filter(w => w.table === table && (!method || w.method === method));
@@ -210,6 +221,8 @@ async function signIn(p, password = "right-pass") {
   ok(up && !up.exif && !up.gps, "with the camera and location data removed");
   const dims = await p.evaluate(async () => { const i = document.querySelector(".pf-pic img"); await i.decode(); return [i.naturalWidth, i.naturalHeight]; });
   ok(dims[0] === 1600 && dims[1] === 1200, "and shrunk to 1600 across: " + dims.join("x"));
+  const smallUp = sb.log.find(l => l.upload === up?.upload.replace(/\.jpg$/, ".sm.jpg"));
+  ok(smallUp && smallUp.jpeg && !smallUp.gps && jpegSize(sb.files[smallUp.upload]).join("x") === "640x480", "with a small copy beside it for the cards, 480 on its short side: " + (smallUp ? jpegSize(sb.files[smallUp.upload]).join("x") : "none"));
   ok(await p.locator('[data-frame-btn="photo_url"]').isVisible() && await p.locator('[data-photo-remove="photo_url"]').isVisible(), "Move or zoom and Remove photo show once there's a photo");
   await p.click(".savebar .btn"); await wait(p, 700);
   const saved = writes(sb, "animals", "PATCH")[0];
@@ -222,6 +235,56 @@ async function signIn(p, password = "right-pass") {
   const png = sb.log.filter(l => l.upload).at(-1);
   ok(png && png.png && png.type === "image/png", "game art keeps its see-through background (stays a PNG)");
   ok(!p.errs.length, "photos: no errors" + errors(p));
+  await ctx.close();
+}
+
+// ---------- the monthly link check: links that are gone show under Needs attention ----------
+{
+  const sb = fakeSupabase(), at = new Date().toISOString();
+  sb.D.link_checks.push(
+    { tbl: "help_resources", row_id: "h1", url: "https://example.org/gone", label: "Pet Pantry" + XSS, status: 404, error: null, checked_at: at, opens_fine: false },
+    { tbl: "partners", row_id: "p1", url: "https://no-such-name.example/", label: "Harbor City Animal Shelter", status: null, error: "Couldn't resolve host name", checked_at: at, opens_fine: false },
+    { tbl: "help_resources", row_id: "h3", url: "https://example.org/blocks-bots", label: "Low Cost Vet", status: 403, error: null, checked_at: at, opens_fine: false },
+    { tbl: "events", row_id: "e1", url: "https://example.org/said-fine", label: "Said fine", status: 404, error: null, checked_at: at, opens_fine: true });
+  const { ctx, p } = await newPage(browser, { sb, session: true });
+  await p.goto(E); await wait(p, 900);
+  const items = await p.$$eval(".todo li", lis => lis.map(li => li.innerText).filter(t => /a link isn't working/.test(t)));
+  ok(items.length === 2 && /page not found/.test(items[0] + items[1]) && /doesn't exist any more/.test(items[0] + items[1]) && !/Low Cost Vet|Said fine/.test(items.join()),
+    "links that are gone show under Needs attention (not ones a website just turned away, or ones marked fine): " + items.length);
+  ok(items.some(t => /Pet Pantry<img/.test(t) && /example\.org/.test(t)) && !(await pwned(p)), "with the item's name as plain text, and the website it goes to");
+  const pantry = p.locator('.todo li:has-text("Pet Pantry")');
+  ok((await pantry.locator('a[href="#/help/h1"]').count()) === 1 && (await pantry.locator('a[href="https://example.org/gone"][target="_blank"]').count()) === 1, "Fix the link opens the listing, and Try it opens the link");
+  await pantry.locator('[data-act="link-ok"]').click(); await wait(p, 700);
+  const w = sb.writes().find(x => x.table === "link_checks");
+  ok(w && w.method === "PATCH" && w.body.opens_fine === true && /tbl=eq\.help_resources/.test(w.query) && /row_id=eq\.h1/.test(w.query) && w.query.includes("url=eq." + encodeURIComponent("https://example.org/gone")), "It opens fine marks just that link: " + (w?.query || "none"));
+  ok(!(await p.locator('.todo li:has-text("Pet Pantry")').count()) && /won't be flagged again/.test(await toast(p)), "and it's gone from the list");
+  ok(!p.errs.length, "the link check list: no errors" + errors(p));
+  await ctx.close();
+}
+
+// ---------- the daily photo check: unused photos go with their small copies, and missing small copies are made ----------
+{
+  const sb = fakeSupabase(), pic = fs.readFileSync(fixture("photo-with-location.jpg")), old = new Date(Date.now() - 5 * 864e5).toISOString();
+  const put = (name, at = old) => { sb.files[name] = pic; sb.D.storage.push({ name, created_at: at }); };
+  put("animals/used-old.jpg");                                   // shown on the site, from before small copies
+  put("animals/used-paired.jpg"); put("animals/used-paired.sm.jpg"); // shown, with its small copy
+  put("animals/gone.jpg"); put("animals/gone.sm.jpg");           // nothing uses it any more
+  put("animals/just-added.jpg", new Date().toISOString());       // not saved yet, so it's left alone
+  put("gameart/see-through.png");
+  sb.D.animals.find(a => a.id === "a1").photo_url = SB + "/storage/v1/object/public/photos/animals/used-old.jpg";
+  sb.D.animals.find(a => a.id === "a2").photo_url = SB + "/storage/v1/object/public/photos/animals/used-paired.jpg";
+  sb.D.game_art.push({ id: "ga-x", photo_url: SB + "/storage/v1/object/public/photos/gameart/see-through.png" });
+  const { ctx, p } = await newPage(browser, { sb, session: true });
+  await p.goto(E); await wait(p, 2500);
+  const deleted = sb.log.filter(l => l.photosDeleted).flatMap(l => l.photosDeleted).sort();
+  ok(JSON.stringify(deleted) === JSON.stringify(["animals/gone.jpg", "animals/gone.sm.jpg"]), "a photo nothing uses goes, with its small copy; photos in use keep theirs: " + deleted.join(", "));
+  const made = sb.log.filter(l => l.upload).map(l => l.upload).sort();
+  ok(JSON.stringify(made) === JSON.stringify(["animals/just-added.sm.jpg", "animals/used-old.sm.jpg"]), "photos without a small copy get one (not one that's going, a PNG, or one that has one): " + made.join(", "));
+  ok(jpegSize(sb.files["animals/used-old.sm.jpg"]).join("x") === "640x480", "the small copy is 480 on its short side: " + jpegSize(sb.files["animals/used-old.sm.jpg"]).join("x"));
+  const again = sb.log.length;
+  await p.goto(E + "#/animals"); await p.goto(E); await wait(p, 1500);
+  ok(!sb.log.slice(again).some(l => l.upload || l.photosDeleted), "it runs once a day on a device");
+  ok(!p.errs.length, "the daily photo check: no errors" + errors(p));
   await ctx.close();
 }
 

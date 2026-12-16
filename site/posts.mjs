@@ -17,3 +17,14 @@ export async function livePosts(api, key) {
 export const postsStamp = posts => crypto.createHash("sha1")
   .update(JSON.stringify([...posts].sort((a, b) => (a.slug < b.slug ? -1 : 1)).map(p => POST_COLUMNS.split(",").map(k => p[k] ?? null))))
   .digest("hex");
+
+// Whether anyone is on the Supporters page yet. Until someone is, the build leaves out the links to it (the page itself
+// stays), and the stamp below notes that, so the every-10-minutes check rebuilds once the first name is added.
+export async function anySupporters(api, key) {
+  const r = await fetch(`${api}/rest/v1/supporters?select=id&limit=1`, { headers: { apikey: key }, signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error(`status ${r.status}`);
+  return (await r.json()).length > 0;
+}
+
+// What the built site shows of the posts and of the Supporters links, in short (twin-squawk/stamp.txt).
+export const siteStamp = (posts, supporters) => postsStamp(posts) + (supporters === false ? " no-supporters" : "");

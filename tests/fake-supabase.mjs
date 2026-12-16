@@ -14,7 +14,7 @@ export const fixture = name => new URL(`./fixtures/${name}`, import.meta.url).pa
 const iso = ms => new Date(ms).toISOString();
 
 // rows only signed-in editors can read
-const PRIVATE = ["messages", "content_history", "page_views", "visit_sources", "missed_pages", "push_subscriptions", "fanart_submissions", "game_photo_submissions"];
+const PRIVATE = ["messages", "content_history", "page_views", "visit_sources", "missed_pages", "push_subscriptions", "fanart_submissions", "game_photo_submissions", "link_checks"];
 // tables whose deletes land in Recently deleted (content_history), as the keep_history trigger does
 const HISTORY = ["animals", "goals", "goal_bars", "events", "collabs", "partners", "sniffari_programs", "foster_programs", "adventures", "videos", "places",
   "page_photos", "page_sections", "help_resources", "articles", "fanart", "supporters", "messages", "game_situations", "match_pairs", "game_questions", "game_art", "game_scenarios", "checked_by"];
@@ -108,6 +108,7 @@ export function seed() {
       { id: "fs1", image_path: "f1.jpg", w: 64, h: 48, title: "My drawing" + XSS, credit: "Jo" + XSS, credit_url: "https://example.org/jo", note: "For the twins!", email: "jo@example.com", created_at: iso(Date.now() - 3600e3), notified_at: null },
     ],
     game_situations: [], game_questions: [], game_art: [],
+    link_checks: [], // what the monthly link check found (supabase/migrations/20261216_link_checks.sql)
     game_scenarios: [
       { id: "sc1", level: 1, topic: "wildlife", scenario: "You find a baby bird on the sidewalk" + XSS, question: null, choices: ["Pick it up", "Tell a grown-up and leave it be"], answer: 2, hint: null, why: "Its parents are often close by.", reward: null, published: true, publish_at: null, sort: 1 },
       { id: "sc2", level: 1, topic: "firstaid", scenario: "Your dog cut his paw on a walk.", question: "What first?", choices: ["Tell a grown-up", "Ignore it"], answer: 1, hint: null, why: "A grown-up can call the vet.", reward: null, published: false, publish_at: null, sort: 2 },
@@ -360,6 +361,8 @@ export function fakeSupabase(opts = {}) {
         log.push({ summary: days });
         return json(200, { from, days: sum(D.page_views, "day", "views").sort((a, b) => a[0].localeCompare(b[0])), pages: sum(D.page_views, "path", "views"), sources: sum(D.visit_sources, "source", "visits"), missed: sum(D.missed_pages, "path", "views") });
       }
+      // the real one also leaves out a link the item no longer has
+      if (table === "rpc/broken_links") return json(200, D.link_checks.filter(r => !r.opens_fine && ([404, 410].includes(r.status) || /resolve host/i.test(r.error || ""))));
       if (table === "rpc/clear_visitor_counts") { D.page_views = []; D.visit_sources = []; D.missed_pages = []; log.push({ cleared: true }); return empty(); }
       if (table === "rpc/restore_deleted") {
         const id = body().p_id, e = D.content_history.find(h => h.id === id && h.op === "delete" && !h.restored_at);
