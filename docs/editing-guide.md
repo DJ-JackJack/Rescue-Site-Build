@@ -21,6 +21,7 @@ Forgot your password? It can be reset in Supabase: Authentication → Users → 
 
 - **New messages** from the forms on the site.
 - **New fan art** sent through the Fan Art page, waiting for you to approve or decline it.
+- **Videos sent for reactions** through the Send a Video page.
 - **A dog who's still looking and hasn't been checked in 3 weeks.**
   - Tap **Still available** once you've confirmed they're still at the shelter.
   - Tap **Adopted!** if they've gone home.
@@ -43,7 +44,7 @@ Below that, every tile is grouped under the part of the site it changes, and eac
 | Animal Guardian Alliance games | Go on Green, Scenarios, Questions, Pictures, Checked by, Matching |
 | Every page | Wording, Photos, Sections |
 | Help pages | Help listings |
-| Inbox and settings | Messages, Visitors, Recently deleted, Settings |
+| Inbox and settings | Messages, Reaction videos, Visitors, Recently deleted, Settings |
 
 ## Common jobs
 
@@ -107,6 +108,8 @@ Below that, every tile is grouped under the part of the site it changes, and eac
 | Change any wording | **Wording**, then pick the page, or type a few of the words in the search box. Change the words and tap **Save changes**. Or, while you're signed in, open the page on the site and tap **✎ Edit**, then **✏️ Wording on this page**. |
 | Undo a wording change | Open it in Wording and tap **Use the original**, or empty the box, then save. |
 | Answer a message | Messages → **Reply by email** opens your email app. Then tap **Mark done**. |
+| Look at a video someone sent for a reaction | You get a phone notification (if they're on) and it's under **Needs attention**. Or tap **Reaction videos**. Each one shows the link, who made it, the name they'd like to be credited as, their note and their email. **Watch it** opens the video in a new tab. **Ask them a question** opens an email to them. Tap **Mark done** once you've looked at it (**Move back to new** undoes that). Ones marked done are deleted 90 days later, so their email isn't kept. **Delete** removes one for good straight away. **Nothing on that screen ever shows on the site.** |
+| Point people to the Send a Video page | Share its link: terrortwinsflock.com/send-a-video/. No menu or page links to it yet. To change what it says, like adding your own instructions, open it on the site while signed in and tap **✎ Edit**, then **✏️ Wording on this page**. |
 | Get a notification for new messages and things going live | **Settings** → **Turn on notifications**, then **Allow**. Do it on each phone or computer you want them on, and tap **Send a test** to check. On iPhone or iPad, add the editor to your Home Screen first (Share → Add to Home Screen) and turn them on from that icon. A new phone starts without them: until they're on, the start screen reminds you, with a button to Settings. Tap **Not on this device** to stop the reminder on a phone or computer you don't want them on. |
 | Undo a delete | **Recently deleted** → **Restore**. Anything deleted in the last 90 days comes back just as it was. |
 | See how many people visit | **Visitors**. Page views for the last 7 days, 30 days or 12 months, which pages are popular, where visitors came from, and any addresses people tried that aren't on the site. |
@@ -136,3 +139,4 @@ Below that, every tile is grouped under the part of the site it changes, and eac
 - **Patreon** is linked from the Animal Guardian Alliance and Behind the Scenes pages and the footer. The link lives in the site's code settings, so changing it takes a small code update.
 - **Requests and questions** from the new Requests page arrive in Messages as "Video request or question", with what they're asking for, a video link you can tap, how they'd like an answer, and whether it's OK to say their name in a video.
 - **Messages** are only visible to signed-in editors.
+- **Reaction videos** are only visible to signed-in editors too. People send a link, never the video file, and they have to tick that they made it (or have the maker's OK), that it's OK to react to it and show parts of it, and that they're 13 or older (or a parent sending for their child). The notification says only the name they'd like to be credited as, or who made it if they didn't give one.

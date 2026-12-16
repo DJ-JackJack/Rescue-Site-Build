@@ -1,0 +1,54 @@
+<!--{"title":"Send a Video","description":"Send {{owner_first}} a video to react to: a link to the video, who made it, and how you'd like to be credited.","nav":"ask","path":"send-a-video/"}-->
+<div class="phead">
+  <div class="wrap">
+    <p class="eyebrow">Reaction videos</p>
+    <h1>Got a video for me to react to?</h1>
+    <p class="lede">Send me a link to a video you'd like me to react to on my channels. It might be your pet, an animal you met, or something you made. I watch everything that comes in, but I can't react to it all.</p>
+    <div class="btns" style="margin-top:18px"><a class="btn royal" href="#send">Send a video</a><a class="btn ghost" href="#how">How to send a link</a></div>
+  </div>
+</div>
+
+<section id="send">
+  <div class="wrap">
+    <div class="formcard">
+      <h2 class="h2" style="font-size:1.5rem">Send a video</h2>
+      <p class="lede" style="margin-bottom:16px">Nothing you send shows on this site. Only the people who run the site can see it.</p>
+      <form class="form" method="post" data-video-form>
+        <label>Link to the video<input name="url" type="url" inputmode="url" placeholder="https://" required maxlength="500"><small>A link, not the video file itself. There's help with this <a href="#how">below</a>.</small></label>
+        <label>Who made the video? (optional)<input name="made_by" maxlength="200" placeholder="Me, a friend, or a channel name"></label>
+        <label>Credit me as (optional)<input name="credit" maxlength="80" autocomplete="nickname"><small>A first name, nickname or handle. If I react to your video, this is the name I'll use. For kids, a first name or nickname only, please.</small></label>
+        <label>Anything I should know? (optional)<textarea name="note" rows="3" maxlength="2000" placeholder="It's my cat's first time seeing snow. The good part starts at 0:45."></textarea></label>
+        <label>Your email<input name="email" type="email" autocomplete="email" required maxlength="200"><small>Only used if I have a question about your video. It's never shown or read out.</small></label>
+        <fieldset><legend>Before you send</legend>
+          <div class="ticks">
+            <label class="tick"><input type="checkbox" name="own" value="yes" required> I made this video, or the person who made it said it's OK to send.</label>
+            <label class="tick"><input type="checkbox" name="react" value="yes" required> It's OK to react to it in a video and show parts of it, credited as above if I gave a name.</label>
+            <label class="tick"><input type="checkbox" name="age" value="yes" required> I'm 13 or older, or I'm a parent or guardian sending this for my child.</label>
+          </div>
+        </fieldset>
+        <label class="sr" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
+        <button class="btn royal" type="submit">Send my video</button>
+        <p class="formmsg" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+    <div class="cols" id="how">
+      <div class="box">
+        <h2>How to send a link</h2>
+        <ul>
+          <li><b>Already posted it?</b> On TikTok, Instagram or YouTube, tap Share, then Copy link.</li>
+          <li><b>Not posted anywhere?</b> Upload it to YouTube as Unlisted, or to Google Drive or Dropbox and set sharing to "Anyone with the link". Then copy the link.</li>
+          <li>Please leave it up for a few weeks, so I have time to watch it.</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h2>Good to know</h2>
+        <ul>
+          <li>Please leave out anything that shows where someone lives, like a house number or a street sign.</li>
+          <li>Under 13? Ask a parent or guardian to send it for you.</li>
+          <li>Want to ask me something instead? Use the <a href="{{base}}ask/">Requests and Questions</a> page.</li>
+          <li>More on the <a href="{{base}}privacy/">Privacy</a> page.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>

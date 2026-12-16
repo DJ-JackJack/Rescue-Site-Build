@@ -8,6 +8,8 @@
 //   {"action":"fanart"}. It asks the database (fanart_claim) which pieces haven't been announced, and announces each once.
 // - When someone sends a photo through the Send a Photo page, the game_photo_notify trigger calls it with
 //   {"action":"gamephoto"}, and it does the same with game_photo_claim.
+// - When someone sends a video link through the Send a Video page, the video_notify trigger calls it with
+//   {"action":"video"}, and it does the same with video_claim. The alert names only the credit they asked for.
 // - Every 5 minutes, if something scheduled has gone live, the database's announce-scheduled job calls it with
 //   {"action":"live"}. Again it trusts nothing in the call: it asks the database (live_claim) what has gone live and
 //   not been announced yet, and announces each one once.
@@ -104,6 +106,19 @@ async function announceGamePhotos() {
   return { sent: await deliver(subs, { ...data, url: "./#/pairs" }, "gamephoto"), items: items.length };
 }
 
+// Video links sent for reaction episodes through the Send a Video page (they wait privately; the alert names only the
+// credit they asked for).
+async function announceVideos() {
+  const { items = [] } = (await db("rpc/video_claim", { method: "POST", body: "{}" })) || {};
+  if (!items.length) return { sent: 0, items: 0 };
+  const from = (i: { credit?: string }) => `From ${short(String(i.credit || "someone"), 60)}`;
+  const data = items.length === 1
+    ? { title: `${BRAND} A video for a reaction`, body: from(items[0]) }
+    : { title: `${BRAND} ${items.length} videos for reactions`, body: `Latest: ${from(items[items.length - 1])}` };
+  const subs: Sub[] = await db("push_subscriptions?select=endpoint,p256dh,auth");
+  return { sent: await deliver(subs, { ...data, url: "./#/reactions" }, "video"), items: items.length };
+}
+
 // Things that were scheduled and have now gone live on the site.
 async function announceLive() {
   const { items = [] } = (await db("rpc/live_claim", { method: "POST", body: "{}" })) || {};
@@ -137,6 +152,7 @@ Deno.serve(async req => {
     if (body.action === "live") return reply(200, await announceLive());
     if (body.action === "fanart") return reply(200, await announceFanart());
     if (body.action === "gamephoto") return reply(200, await announceGamePhotos());
+    if (body.action === "video") return reply(200, await announceVideos());
     return reply(200, await announceNew());
   } catch (e) {
     console.error(String(e));

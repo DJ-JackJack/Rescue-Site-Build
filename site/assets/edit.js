@@ -1010,6 +1010,7 @@ async function route() {
     if (!(await amEditor())) return showNotEditor();
     if (!sec) return await showHome();
     if (sec === "messages") return await showMessages(id || "new");
+    if (sec === "reactions") return await showReactions(id || "new");
     if (sec === "text") return await showText(id);
     if (sec === "deleted") return await showDeleted();
     if (sec === "visitors") return await showVisitors(id || "7");
@@ -1065,7 +1066,7 @@ function showNotEditor() {
 
 async function showHome() {
   const now = encodeURIComponent(new Date().toISOString());
-  const [msgs, animals, goals, progs, help, events, week, videos, places, collabs, fosters, advs, pics, posts, coming, fanart, fanWaiting, supporters, gameWaiting, secs, broken] = await Promise.all([
+  const [msgs, animals, goals, progs, help, events, week, videos, places, collabs, fosters, advs, pics, posts, coming, fanart, fanWaiting, supporters, gameWaiting, secs, broken, vidWaiting] = await Promise.all([
     api.list("messages", "select=id&handled=is.false"),
     api.list("animals", "select=id,name,status,published,checked_on"),
     api.list("goals", "select=id,title,status,published,figures_updated_at,bars:goal_bars(id)"),
@@ -1087,12 +1088,15 @@ async function showHome() {
     api.list("game_photo_submissions", "select=id"),
     api.list("page_sections", "select=id,page,spot,heading,published"),
     db("POST", "rpc/broken_links", {}).catch(e => { if (e instanceof SignedOut) throw e; return []; }),
+    api.list("video_submissions", "select=id&handled=is.false"),
   ]);
   const soon = coming.flat().length;
   const todo = [];
   if (msgs.length) todo.push(`<li><b>${plural(msgs.length, "new message")}</b><div class="btns"><a class="btn royal sm" href="#/messages">Read ${msgs.length === 1 ? "it" : "them"}</a></div></li>`);
   if (fanWaiting.length) todo.push(`<li><b>${plural(fanWaiting.length, "new piece", "new pieces")} of fan art</b><small>Sent through the Fan Art page. Nothing shows until you approve it.</small>
     <div class="btns"><a class="btn royal sm" href="#/fanart">Look at ${fanWaiting.length === 1 ? "it" : "them"}</a></div></li>`);
+  if (vidWaiting.length) todo.push(`<li><b>${plural(vidWaiting.length, "video")} sent for reactions</b><small>From the Send a Video page. Only editors can see them.</small>
+    <div class="btns"><a class="btn royal sm" href="#/reactions">Look at ${vidWaiting.length === 1 ? "it" : "them"}</a></div></li>`);
   if (gameWaiting.length) todo.push(`<li><b>${plural(gameWaiting.length, "photo")} sent for the games</b><small>From the Send a Photo page. None of them show on the site.</small>
     <div class="btns"><a class="btn royal sm" href="#/pairs">Look at ${gameWaiting.length === 1 ? "it" : "them"}</a></div></li>`);
   for (const a of animals.filter(a => a.status === "looking" && a.published && stale(a.checked_on, 21)).sort((x, y) => (x.checked_on || "").localeCompare(y.checked_on || ""))) {
@@ -1140,7 +1144,7 @@ async function showHome() {
   }
   // what each tile says under its name
   const counts = {
-    messages: msgs.length ? `${msgs.length} new` : "None new", squawk: plural(posts.length, "post"), scheduled: soon ? `${soon} coming up` : "Plan posts ahead",
+    messages: msgs.length ? `${msgs.length} new` : "None new", reactions: vidWaiting.length ? `${vidWaiting.length} new` : "None new", squawk: plural(posts.length, "post"), scheduled: soon ? `${soon} coming up` : "Plan posts ahead",
     animals: plural(animals.length, "animal"), goals: plural(goals.filter(g => g.status === "active").length, "active goal"), events: plural(events.length, "coming up", "coming up"),
     collabs: plural(collabs.length, "collaboration"), sniffari: plural(progs.length, "program"), fosters: plural(fosters.length, "program"), adventures: plural(advs.length, "day out"),
     videos: plural(videos.length, "video"), places: plural(places.length, "place"), photos: plural(pics.length, "photo"), sections: plural(secs.length, "section"), help: plural(help.length, "listing"),
@@ -1171,9 +1175,9 @@ const GROUPS = [
   ["Animal Guardian Alliance games", "The games on the Alliance page", ["situations", "scenarios", "questions", "gameart", "checks", "pairs"]],
   ["Every page", "The words, photos and sections on any page", ["text", "photos", "sections"]],
   ["Help pages", "Help keeping your pet, Caring for Yourself and Wildlife", ["help"]],
-  ["Inbox and settings", "Behind the scenes", ["messages", "visitors", "deleted", "settings"]],
+  ["Inbox and settings", "Behind the scenes", ["messages", "reactions", "visitors", "deleted", "settings"]],
 ];
-const SCREENS = { montage: ["🎞️", "Day-out montage"], messages: ["✉️", "Messages"], scheduled: ["⏰", "Scheduled"], text: ["✏️", "Wording"], visitors: ["📈", "Visitors"], deleted: ["🗑️", "Recently deleted"], settings: ["⚙️", "Settings"] };
+const SCREENS = { montage: ["🎞️", "Day-out montage"], messages: ["✉️", "Messages"], reactions: ["🎥", "Reaction videos"], scheduled: ["⏰", "Scheduled"], text: ["✏️", "Wording"], visitors: ["📈", "Visitors"], deleted: ["🗑️", "Recently deleted"], settings: ["⚙️", "Settings"] };
 const tileOf = k => SCREENS[k] || [SECTIONS[k].icon, SECTIONS[k].short || SECTIONS[k].title];
 
 // Photos: the pages, each opening on the site with its photo buttons showing (?edit=photos), then the spots still
@@ -1990,6 +1994,33 @@ async function showMessages(view) {
   showPushLine();
 }
 
+// Reaction videos: links people sent through the Send a Video page for Taea to react to (video_submissions). Only
+// editors can see them, and nothing here shows on the site. Ones marked done are deleted 90 days later.
+async function showReactions(view) {
+  const rows = await api.list("video_submissions", "select=*&order=created_at.desc&limit=300");
+  const list = rows.filter(v => view === "all" || (view === "done" ? v.handled : !v.handled));
+  const tabs = [["new", `New (${rows.filter(v => !v.handled).length})`], ["done", "Done"], ["all", "All"]];
+  render(`<a class="back" href="#/">‹ Start</a><h1>Reaction videos</h1>
+    <p class="lede">Videos sent through the Send a Video page for you to react to. Nothing here shows on the site. Ones you mark done are deleted 90 days later.</p>
+    <div class="fchips" role="group" aria-label="Show">${tabs.map(([v, l]) => `<a href="#/reactions/${v}" aria-current="${v === view}">${h(l)}</a>`).join("")}</div>
+    ${list.length ? `<ul class="msgs">${list.map(v => {
+      const link = safeUrl(v.video_url), mail = encodeURIComponent(v.email).replace(/%40/g, "@");
+      const det = [["Made by", v.made_by], ["Credit them as", v.credit || "No name given"], ["Link", v.video_url]].filter(([, x]) => x);
+      return `<li class="msg${v.handled ? " done" : ""}">
+        <div class="mtop"><span class="chip c-topic">Video</span><time datetime="${h(v.created_at)}">${h(when(v.created_at))}</time></div>
+        <h2>${h(v.credit || v.made_by || "No name given")}</h2>
+        <p class="memail">${h(v.email)}</p>
+        ${v.note ? `<p class="mbody">${h(v.note)}</p>` : ""}
+        <dl class="mdet">${det.map(([k, x]) => `<dt>${h(k)}</dt><dd>${k === "Link" && link ? `<a href="${h(link)}" target="_blank" rel="noopener">${h(clip(x, 80))}</a>` : h(x)}</dd>`).join("")}</dl>
+        <p class="small">✓ They made it, or have the maker's OK. ✓ OK to react to it and show parts of it.</p>
+        ${v.handled && v.handled_at ? `<p class="small">Marked done ${h(niceDay(v.handled_at))}.</p>` : ""}
+        <div class="btns">${link ? `<a class="btn royal sm" href="${h(link)}" target="_blank" rel="noopener">Watch it ↗</a>` : ""}
+          <a class="btn ghost sm" href="mailto:${h(mail)}?subject=${encodeURIComponent("About the video you sent TheTerr0rTw!ns")}">Ask them a question</a>
+          ${v.handled ? `<button class="btn ghost sm" type="button" data-act="vid-undo" data-id="${h(v.id)}">Move back to new</button>` : `<button class="btn ghost sm" type="button" data-act="vid-done" data-id="${h(v.id)}">Mark done</button>`}
+          <button class="linkbtn" type="button" data-act="vid-delete" data-id="${h(v.id)}">Delete</button></div></li>`;
+    }).join("")}</ul>` : `<p class="allgood">${view === "new" ? "No new videos ✓" : "Nothing here."}</p>`}`);
+}
+
 /* ---------- notifications ---------- */
 // Phone notifications for new messages, and for things that went live at their set time (Web Push). This device signs
 // up with its browser's push service, the sign-up is saved in push_subscriptions, and the notify-message function
@@ -2316,7 +2347,7 @@ async function showVisitors(range) {
 /* ---------- one-tap actions ---------- */
 app.addEventListener("click", async e => {
   const b = e.target.closest("[data-act]");
-  if (!b || !["checked", "adopted", "live-now", "msg-done", "msg-undo", "msg-delete", "restore", "forget", "nocount", "clear-counts", "push-on", "push-off", "push-test", "push-nag-off", "w-clear", "link-ok", "signout"].includes(b.dataset.act)) return;
+  if (!b || !["checked", "adopted", "live-now", "msg-done", "msg-undo", "msg-delete", "restore", "forget", "nocount", "clear-counts", "push-on", "push-off", "push-test", "push-nag-off", "w-clear", "link-ok", "vid-done", "vid-undo", "vid-delete", "signout"].includes(b.dataset.act)) return;
   const id = b.dataset.id;
   try {
     switch (b.dataset.act) {
@@ -2328,6 +2359,11 @@ app.addEventListener("click", async e => {
         await api.save(b.dataset.t, id, { publish_at: null }); toast("It's on the site now ✓"); break;
       case "msg-done": await api.save("messages", id, { handled: true }); toast("Marked done ✓"); break;
       case "msg-undo": await api.save("messages", id, { handled: false }); toast("Moved back to new"); break;
+      case "vid-done": await api.save("video_submissions", id, { handled: true, handled_at: new Date().toISOString() }); toast("Marked done ✓"); break;
+      case "vid-undo": await api.save("video_submissions", id, { handled: false, handled_at: null }); toast("Moved back to new"); break;
+      case "vid-delete":
+        if (!confirm("Delete this video for good?\n\nIt can't be brought back.")) return;
+        await api.drop("video_submissions", id); toast("Deleted"); break;
       case "msg-delete":
         if (!confirm("Delete this message?\n\nYou can bring it back from Recently deleted for 90 days.")) return;
         await api.drop("messages", id); toast("Deleted"); break;

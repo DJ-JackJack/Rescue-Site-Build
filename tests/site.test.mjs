@@ -785,6 +785,43 @@ for (const [why, body, says] of [["too many", "slow down", /a lot of messages/],
   await ctx.close();
 }
 
+// ---------- Send a Video: links to videos for reaction episodes ----------
+{
+  const { ctx, p, sb } = await open("send-a-video/");
+  await clean(p, "send a video");
+  const form = p.locator("form[data-video-form]");
+  ok((await form.locator('[name="url"][type="url"][required]').count()) === 1 && (await form.locator('[name="email"][required]').count()) === 1 && (await form.locator('[type="checkbox"][required]').count()) === 3,
+    "the form asks for a link and an email, and the three boxes must be ticked");
+  ok(!(await form.locator('input[type="file"]').count()) && /not the video file/.test(await form.innerText()), "it asks for a link, never the file");
+  ok(/Anyone with the link/.test(await p.locator("#how").innerText()) && /Unlisted/.test(await p.locator("#how").innerText()), "and explains how to share one");
+  await form.locator('[name="url"]').fill(" https://example.org/watch?v=1 "); await form.locator('[name="made_by"]').fill("Me");
+  await form.locator('[name="credit"]').fill("Sam"); await form.locator('[name="note"]').fill("Skip to 0:45");
+  await form.locator('[name="email"]').fill("sam@example.com");
+  for (const n of ["own", "react", "age"]) await form.locator(`[name="${n}"]`).check();
+  await form.locator('[type="submit"]').click(); await wait(p, 700);
+  const v = sb.log.find(l => l.video)?.video;
+  ok(v && v.p_url === "https://example.org/watch?v=1" && v.p_email === "sam@example.com" && v.p_made_by === "Me" && v.p_credit === "Sam" && v.p_note === "Skip to 0:45" && v.p_own_or_ok === true && v.p_react_ok === true,
+    "it sends the link, who made it, the credit, the note, the email and both yeses to submit_video: " + JSON.stringify(v));
+  ok(!sb.log.some(l => l.submit), "and nothing to the message inbox");
+  ok(/Your video reached/.test(await form.locator(".formmsg").innerText()) && (await form.locator('[name="url"]').inputValue()) === "" && sb.D.video_submissions.length === 3, "it says thank you and clears");
+  await form.locator('[name="url"]').fill("https://example.org/2"); await form.locator('[name="email"]').fill("bot@example.com");
+  for (const n of ["own", "react", "age"]) await form.locator(`[name="${n}"]`).check();
+  await form.locator('[name="website"]').evaluate(i => { i.value = "spam"; });
+  await form.locator('[type="submit"]').click(); await wait(p, 500);
+  ok(sb.log.filter(l => l.video).length === 1 && /Your video reached/.test(await form.locator(".formmsg").innerText()), "a bot filling the hidden box gets thanks, but nothing is sent");
+  ok(!p.errs.length, "send a video: no errors" + errors(p));
+  await ctx.close();
+}
+for (const [why, body, says] of [["too many", "slow down", /a lot of videos/], ["a bad link", "bad link", /should start with https/], ["a bad email", "bad email", /doesn't look right/], ["missing yeses", "needs ok", /tick the boxes/], ["the server failing", "boom", /Couldn't send right now/]]) {
+  const { ctx, p } = await open("send-a-video/", { sb: fakeSupabase({ videoReply: { status: 400, body: { message: body } } }) });
+  const form = p.locator("form[data-video-form]");
+  await form.locator('[name="url"]').fill("https://example.org/v"); await form.locator('[name="email"]').fill("x@example.com");
+  for (const n of ["own", "react", "age"]) await form.locator(`[name="${n}"]`).check();
+  await form.locator('[type="submit"]').click(); await wait(p, 600);
+  ok(says.test(await form.locator(".formmsg").innerText()) && await form.locator('[type="submit"]').isEnabled(), `the video form's answer for ${why} says so, and the button works again`);
+  await ctx.close();
+}
+
 // ---------- wording saved on the edit page ----------
 {
   const sb = fakeSupabase();
