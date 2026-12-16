@@ -30,7 +30,7 @@
 
 <header>
   <div class="wrap hbar">
-    <a class="brand" href="{{base}}">TheTerr0rTw!ns<small>with {{owner_first}}</small></a>
+    <a class="brand" href="{{base}}" aria-label="The Terror Twins with {{owner_first}}, home">TheTerr0rTw!ns<small>with {{owner_first}}</small></a>
     <a class="hpartner" href="{{base}}partner/">Partner with me</a>
     <a class="needhelp" data-nav="help" href="{{base}}help/"><span aria-hidden="true">♥</span> I need help</a>
     <button class="menubtn" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
@@ -56,7 +56,7 @@
       <li><a data-nav="aga" href="{{base}}animal-guardian-alliance/">Animal Guardian Alliance</a></li>
       <li><a data-nav="bts" href="{{base}}behind-the-scenes/">Behind the Scenes</a></li>
       <li><a data-nav="fanart" href="{{base}}fan-art/">Fan Art</a></li>
-      <li><a data-nav="supporters" href="{{base}}supporters/">Supporters</a></li>
+      <li><a data-nav="supporters" data-supporters-link href="{{base}}supporters/">Supporters</a></li>
       <li><a data-nav="ask" href="{{base}}ask/">Requests and Questions</a></li>
       <li><a data-nav="about" href="{{base}}about/">About {{owner_first}}</a></li>
     </ul>
@@ -69,7 +69,7 @@
 
 <footer>
   <div class="wrap">
-    <a class="brand" href="{{base}}">TheTerr0rTw!ns</a>
+    <a class="brand" href="{{base}}" aria-label="The Terror Twins, home">TheTerr0rTw!ns</a>
     <p style="margin-top:6px">Rescue, education and dog day outs around Hampton Roads, Virginia.</p>
     <div class="fgrid">
       <div><h2>Explore</h2><ul>
@@ -85,7 +85,7 @@
         <li><a href="{{base}}animal-guardian-alliance/">Animal Guardian Alliance</a></li>
         <li><a href="{{base}}behind-the-scenes/">Behind the Scenes</a></li>
         <li><a href="{{base}}fan-art/">Fan Art</a></li>
-        <li><a href="{{base}}supporters/">Supporters</a></li>
+        <li><a data-supporters-link href="{{base}}supporters/">Supporters</a></li>
         <li><a href="{{base}}ask/">Requests and Questions</a></li>
       </ul></div>
       <div><h2>Follow along</h2><ul>
@@ -121,7 +121,7 @@
 
 <dialog class="journey" id="journey" aria-labelledby="jname">
   <button class="jclose" type="button" aria-label="Close">✕</button>
-  <div class="jhead"><div class="ph" id="jpic" aria-hidden="true"></div><div><h2 id="jname"></h2><span class="chip" id="jchip"></span></div></div>
+  <div class="jhead"><div class="ph" id="jpic" aria-hidden="true"></div><div><h2 id="jname"></h2><span class="chip" id="jchip"></span><button class="jshare" type="button" id="jshare">Share their story</button></div></div>
   <div class="jbody">
     <div class="jstory" id="jstory" hidden></div>
     <h3 class="jsub" id="jsteps-h" hidden>Their journey</h3>

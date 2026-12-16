@@ -21,7 +21,11 @@ const photoUrl = u => { try { return u ? safeUrl(new URL(u, new URL(S.base || "/
 // A photo that fails to load removes itself, so the emoji underneath shows instead. f: its framing from the edit
 // page (where it's centered and how far it's zoomed in; site/assets/pagephotos.js).
 const frameAttr = f => { const css = window.PagePhotos?.frameCSS(f) || ""; return css ? ` style="${h(css)}"` : ""; };
-const photoTag = (u, cls = "", f = null) => { const p = photoUrl(u); return p ? `<img${cls ? ` class="${cls}"` : ""} src="${h(p)}" alt=""${frameAttr(f)} loading="lazy" onerror="this.remove()">` : ""; };
+// small: a place the photo shows small (a card), so its small copy is used where there is one (site/assets/pagephotos.js).
+const photoTag = (u, cls = "", f = null, small = false) => {
+  const p = photoUrl(u), sm = p && small ? window.PagePhotos?.small(p, f) || "" : "";
+  return p ? `<img${cls ? ` class="${cls}"` : ""} src="${h(sm || p)}"${sm ? ` data-full="${h(p)}"` : ""} alt=""${frameAttr(f)} loading="lazy" onerror="${sm ? h(window.PagePhotos.BACK) + "else " : ""}this.remove()">` : "";
+};
 // what a card or row is in the editor ("animals:<id>"), for the Edit pencils signed-in editors can turn on
 const ed = (list, id, name) => (id ? ` data-edit="${h(list)}:${h(id)}" data-edit-name="${h(name || "")}"` : "");
 const DAY = 864e5;
@@ -211,7 +215,7 @@ function petHTML(a, i) {
   const cls = STATUS[a.status] || STATUS.placed, label = statusLabel(a.status);
   const d = daysToHome(a);
   const sub = a.note || (d !== null ? t("js.animal.home-in", "Home in {n} days", { n: d }) : "");
-  const pic = (EMOJI[a.species] || "🐾") + photoTag(a.photo_url, "", a.photo_frame);
+  const pic = (EMOJI[a.species] || "🐾") + photoTag(a.photo_url, "", a.photo_frame, true);
   return `<li${ed("animals", a.id, a.name)}><button class="pet" type="button" aria-haspopup="dialog" data-id="${h(a.id)}" data-species="${h(a.species || "")}"><span class="ph ${BG[i % 6]}" aria-hidden="true">${pic}</span><span class="bd"><b>${h(a.name)}</b><span class="chip ${cls}">${h(label)}</span>${sub ? `<small>${h(sub)}</small>` : ""}</span></button></li>`;
 }
 function countsHTML(animals) {
@@ -249,14 +253,23 @@ async function renderAnimals() {
     }));
   });
 }
-const dlg = $("#journey");
+const dlg = $("#journey"), jshare = $("#jshare");
+// Each animal's story has its own link, like animals/#buddy-38c40815: their name, then the start of their id, so a
+// link already shared keeps working if their name is changed.
+const petKey = a => String(a.id).replace(/-/g, "").slice(0, 8).toLowerCase();
+const petHash = a => `#${String(a.name || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "") || "animal"}-${petKey(a)}`;
+const PET_HASH = /^#[a-z0-9]+(?:-[a-z0-9]+)*-([a-z0-9]{1,8})$/i;
 document.addEventListener("click", async e => {
   const b = e.target.closest(".pet"); if (!b || !dlg) return;
-  const a = (await getAnimals().catch(() => [])).find(x => x.id === b.dataset.id); if (!a) return;
+  openPet((await getAnimals().catch(() => [])).find(x => x.id === b.dataset.id));
+});
+function openPet(a) {
+  if (!a || !dlg) return;
+  dlg.animal = a;
   $("#jname").textContent = a.name;
   const cls = STATUS[a.status] || STATUS.placed, label = statusLabel(a.status);
   const chip = $("#jchip"); chip.className = "chip " + cls; chip.textContent = label;
-  const pic = $("#jpic"); pic.className = "ph " + BG[0]; pic.innerHTML = (EMOJI[a.species] || "🐾") + photoTag(a.photo_url, "", a.photo_frame);
+  const pic = $("#jpic"); pic.className = "ph " + BG[0]; pic.innerHTML = (EMOJI[a.species] || "🐾") + photoTag(a.photo_url, "", a.photo_frame, true);
   let steps = Array.isArray(a.journey) ? a.journey.filter(s => s && s.label) : [];
   const memory = a.status === "passed";
   if (!steps.length) {
@@ -286,11 +299,32 @@ document.addEventListener("click", async e => {
   $("#jnotes").innerHTML = notes.map(n => `<li>${n.date ? `<time datetime="${h(n.date)}">${h(fullDate(n.date))}</time>` : ""}<p>${h(String(n.text).trim())}</p></li>`).join("");
   $("#jnotes-wrap").hidden = !notes.length;
   $(".jbody", dlg).scrollTop = 0;
-  dlg.showModal ? dlg.showModal() : dlg.setAttribute("open", "");
-});
+  if (jshare) { jshare.dataset.label ??= jshare.textContent; jshare.textContent = jshare.dataset.label; }
+  if (!dlg.open) dlg.showModal ? dlg.showModal() : dlg.setAttribute("open", "");
+  history.replaceState(null, "", petHash(a));
+}
 if (dlg) {
   $(".jclose", dlg).addEventListener("click", () => dlg.close());
   dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener("close", () => { if (PET_HASH.test(location.hash)) history.replaceState(null, "", location.pathname + location.search); });
+  // Share: the phone's own share menu where there is one, else the link is copied. The link always goes to Happy Tails.
+  jshare?.addEventListener("click", async () => {
+    const a = dlg.animal; if (!a) return;
+    const url = new URL(`${S.base || "/"}animals/${petHash(a)}`, location.href).href;
+    if (navigator.share) { try { await navigator.share({ title: a.name, url }); } catch {} return; } // cancelled: nothing to do
+    try { await navigator.clipboard.writeText(url); jshare.textContent = t("js.animal.copied", "Link copied ✓"); } catch { jshare.textContent = url; }
+  });
+  // arriving on (or going to) an animal's link opens their story, on the pages that show the animals
+  if ($("[data-wall]")) {
+    const fromHash = async () => {
+      const m = location.hash.match(PET_HASH); if (!m) return;
+      const list = await getAnimals().catch(() => []);
+      await wordingReady;
+      openPet(list.find(a => petKey(a) === m[1].toLowerCase()));
+    };
+    fromHash();
+    addEventListener("hashchange", fromHash);
+  }
 }
 
 /* ---------- rescues and their featured dogs ---------- */
@@ -316,7 +350,7 @@ async function renderRescues(el) {
         <div class="bd">${p.mission ? `<p>${h(p.mission)}</p>` : ""}
         ${dogs.length ? `<div class="minis">${dogs.map((a, i) => {
           const live = safeUrl(a.listing_url), d = daysToHome(a);
-          return `<div class="mini"${ed("animals", a.id, a.name)}><div class="ph ${BG[i % 6]}" aria-hidden="true">${EMOJI[a.species] || "🐾"}${photoTag(a.photo_url, "", a.photo_frame)}</div><b>${h(a.name)}</b><span class="chip ${STATUS[a.status]}"${a.status === "looking" ? ' style="background:var(--wash)"' : ""}>${h(statusLabel(a.status))}</span>
+          return `<div class="mini"${ed("animals", a.id, a.name)}><div class="ph ${BG[i % 6]}" aria-hidden="true">${EMOJI[a.species] || "🐾"}${photoTag(a.photo_url, "", a.photo_frame, true)}</div><b>${h(a.name)}</b><span class="chip ${STATUS[a.status]}"${a.status === "looking" ? ' style="background:var(--wash)"' : ""}>${h(statusLabel(a.status))}</span>
             ${a.status === "looking" && a.checked_on ? `<small>${h(t("js.rescue.checked", "Checked {date}", { date: new Date(a.checked_on + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) }))}</small>` : d !== null ? `<small>${h(t("js.animal.home-in", "Home in {n} days", { n: d }))}</small>` : ""}
             ${a.status === "looking" && live ? `<a href="${h(live)}" target="_blank" rel="noopener">${h(t("js.rescue.listing", "Live listing"))} ↗</a>` : ""}</div>`;
         }).join("")}</div>` : ""}
@@ -698,7 +732,7 @@ async function renderPlaces(el) {
   await wordingReady;
   el.innerHTML = rows.map((p, i) => {
     const link = safeUrl(p.link_url);
-    return `<li class="place"${ed("places", p.id, p.name)}><span class="ph ${BG[(i + 2) % 6]}" aria-hidden="true">📍${photoTag(p.photo_url, "", p.photo_frame)}</span><div class="bd"><h3>${h(p.name)}</h3>
+    return `<li class="place"${ed("places", p.id, p.name)}><span class="ph ${BG[(i + 2) % 6]}" aria-hidden="true">📍${photoTag(p.photo_url, "", p.photo_frame, true)}</span><div class="bd"><h3>${h(p.name)}</h3>
       ${p.area ? `<small>${h(p.area)}</small>` : ""}${p.why ? `<p>${h(p.why)}</p>` : ""}
       ${link ? `<a href="${h(link)}" target="_blank" rel="noopener">${h(t("js.place.website", "Their website"))} <span class="ext" aria-hidden="true">↗</span></a>` : ""}</div></li>`;
   }).join("");
@@ -1251,7 +1285,7 @@ document.addEventListener("click", e => {
   const b = e.target.closest("figure[data-pp] [data-pp-open]");
   if (!b || document.body.classList.contains("ppmode")) return;
   const imgs = $$("img", b.closest("figure"));
-  openPhotos(imgs.map(i => ({ src: i.currentSrc || i.src, alt: i.alt })), imgs.indexOf($("img", b)));
+  openPhotos(imgs.map(i => ({ src: i.dataset.full || i.currentSrc || i.src, alt: i.alt })), imgs.indexOf($("img", b))); // the full photo, not a tile's small copy
 });
 
 /* ---------- for signed-in editors: one Edit button ----------

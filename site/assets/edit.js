@@ -113,15 +113,15 @@ const api = {
 const amEditor = () => (editorCheck ??= db("POST", "rpc/is_admin", {}).catch(e => { editorCheck = null; throw e; }));
 
 /* ---------- photos ---------- */
-// returns the new JPEG and its size
-async function shrink(file, { alpha = false } = {}) {
+// returns the new JPEG and its size. short: make it this many pixels on its short side instead (for a small copy).
+async function shrink(file, { alpha = false, short = 0 } = {}) {
   if (file.type && !file.type.startsWith("image/")) throw new Error("That file isn't a photo.");
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
     img.src = url;
     try { await img.decode(); } catch { throw new Error("This photo can't be opened here. Try a JPEG or PNG, or a screenshot of it."); }
-    const MAX = 1600, s = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
+    const MAX = 1600, s = Math.min(1, short ? short / Math.min(img.naturalWidth, img.naturalHeight) : MAX / Math.max(img.naturalWidth, img.naturalHeight));
     const c = document.createElement("canvas");
     c.width = Math.max(1, Math.round(img.naturalWidth * s));
     c.height = Math.max(1, Math.round(img.naturalHeight * s));
@@ -139,6 +139,17 @@ async function shrink(file, { alpha = false } = {}) {
 async function upload(file, folder, name, opts) {
   const { blob, w, h, type, ext } = await shrink(file, opts);
   const path = `${folder}/${Date.now().toString(36)}-${slugify(name)}.${ext}`;
+  await putPhoto(path, blob, type);
+  // and its small copy, for cards (site/assets/pagephotos.js). If that doesn't work, the site shows the full photo
+  // until the daily check below makes one.
+  if (ext === "jpg") {
+    try { const sm = await shrink(blob, { short: SMALL_SIDE }); await putPhoto(PagePhotos.smallName(path), sm.blob, sm.type); }
+    catch (e) { if (e instanceof SignedOut) throw e; console.warn("small copy:", e.message); }
+  }
+  return { url: `${API}/storage/v1/object/public/photos/${path}`, w, h };
+}
+const SMALL_SIDE = 480; // a small copy's short side, in pixels: sharp on the biggest cards, on the sharpest phone screens
+async function putPhoto(path, blob, type) {
   let r;
   try {
     r = await fetch(`${API}/storage/v1/object/photos/${path}`, {
@@ -149,7 +160,6 @@ async function upload(file, folder, name, opts) {
   } catch { throw new Error("The photo didn't upload. Check your connection and try again."); }
   if (r.status === 401) { keep(null); throw new SignedOut(); }
   if (!r.ok) throw new Error("The photo didn't upload. " + ((await r.json().catch(() => ({}))).message || ""));
-  return { url: `${API}/storage/v1/object/public/photos/${path}`, w, h };
 }
 
 /* ---------- photos nothing uses any more ----------
@@ -157,7 +167,10 @@ async function upload(file, folder, name, opts) {
    So once a day, and after a save that changes a photo, files nothing points to are deleted: not shown on the site,
    not on a hidden item, and not on anything waiting in Recently deleted. Files from the last 2 days are left alone,
    in case they were just added to a form that hasn't been saved yet. Photos added to the pages are a folder deeper
-   (pages/help/…), and are {url, alt} rather than bare addresses. */
+   (pages/help/…), and are {url, alt} rather than bare addresses. A photo's small copy (….sm.jpg) stays as long as the
+   photo does.
+   The same daily check makes any missing small copies: for photos from before there were small copies, and any whose
+   small copy didn't upload. */
 const PHOTOS = `${API}/storage/v1/object/public/photos/`;
 async function storage(method, path, body) {
   const r = await fetch(`${API}/storage/v1/object/${path}`, { method, headers: { apikey: KEY, Authorization: `Bearer ${await token()}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -166,7 +179,7 @@ async function storage(method, path, body) {
   return r.json();
 }
 const listPhotos = prefix => storage("POST", "list/photos", { prefix, limit: 1000, offset: 0, sortBy: { column: "name", order: "asc" } });
-async function tidyPhotos() {
+async function allPhotoFiles() {
   const files = [];
   const walk = async (prefix, depth) => {
     for (const f of await listPhotos(prefix)) {
@@ -176,6 +189,9 @@ async function tidyPhotos() {
     }
   };
   await walk("", 0);
+  return files;
+}
+async function tidyPhotos(files) {
   const used = new Set(), note = u => { u = u?.url ?? u; if (typeof u === "string" && u.startsWith(PHOTOS)) used.add(decodeURIComponent(u.slice(PHOTOS.length).split("?")[0])); };
   const [rows, many, deleted] = await Promise.all([
     Promise.all(["animals", "goals", "collabs", "places", "videos", "articles", "fanart", "match_pairs", "game_art", "page_sections"].map(t => api.list(t, "select=photo_url&photo_url=not.is.null"))),
@@ -185,10 +201,27 @@ async function tidyPhotos() {
   rows.flat().forEach(r => note(r.photo_url));
   many.flat().forEach(r => (r.photos || []).forEach(note));
   deleted.forEach(h => { note(h.data?.photo_url); (Array.isArray(h.data?.photos) ? h.data.photos : []).forEach(note); });
-  const before = Date.now() - 2 * 864e5;
-  const unused = files.filter(f => !used.has(f.name) && new Date(f.created_at).getTime() < before).map(f => f.name);
+  const before = Date.now() - 2 * 864e5, isSmall = n => /\.sm\.jpg$/.test(n);
+  const keep = n => used.has(n) || (isSmall(n) && used.has(n.replace(/\.sm\.jpg$/, ".jpg")));
+  const unused = files.filter(f => !keep(f.name) && new Date(f.created_at).getTime() < before).map(f => f.name);
   if (unused.length) await storage("DELETE", "photos", { prefixes: unused });
-  return unused.length;
+  return unused;
+}
+// small copies for the photos that are still there and don't have one yet (a few dozen at most each time)
+async function makeSmallCopies(files, gone = []) {
+  const names = new Set(files.map(f => f.name)), skip = new Set(gone);
+  const need = files.map(f => f.name).filter(n => /\.jpg$/.test(n) && !/\.sm\.jpg$/.test(n) && !skip.has(n) && !names.has(PagePhotos.smallName(n))).slice(0, 60);
+  let made = 0;
+  for (const n of need) {
+    try {
+      const r = await fetch(PHOTOS + n.split("/").map(encodeURIComponent).join("/"));
+      if (!r.ok) continue;
+      const sm = await shrink(await r.blob(), { short: SMALL_SIDE });
+      await putPhoto(PagePhotos.smallName(n), sm.blob, sm.type);
+      made++;
+    } catch (e) { if (e instanceof SignedOut) throw e; console.warn("small copy of " + n + ":", e.message); }
+  }
+  return made;
 }
 // at most once a day per device, and never in the way: a problem here only shows in the browser's console
 function tidyPhotosNow(force) {
@@ -196,7 +229,12 @@ function tidyPhotosNow(force) {
   try { last = localStorage.getItem("tt-photo-tidy") || ""; } catch {}
   if (!force && last === today()) return;
   try { localStorage.setItem("tt-photo-tidy", today()); } catch {}
-  tidyPhotos().catch(e => { if (!(e instanceof SignedOut)) console.warn("tidying photos:", e.message); });
+  (async () => {
+    const files = await allPhotoFiles();
+    let gone = [];
+    try { gone = await tidyPhotos(files); } catch (e) { if (e instanceof SignedOut) throw e; console.warn("tidying photos:", e.message); }
+    await makeSmallCopies(files, gone);
+  })().catch(e => { if (!(e instanceof SignedOut)) console.warn("photos:", e.message); });
 }
 
 /* ---------- framing a photo: drag to move it, pinch to zoom ----------
@@ -1027,7 +1065,7 @@ function showNotEditor() {
 
 async function showHome() {
   const now = encodeURIComponent(new Date().toISOString());
-  const [msgs, animals, goals, progs, help, events, week, videos, places, collabs, fosters, advs, pics, posts, coming, fanart, fanWaiting, supporters, gameWaiting, secs] = await Promise.all([
+  const [msgs, animals, goals, progs, help, events, week, videos, places, collabs, fosters, advs, pics, posts, coming, fanart, fanWaiting, supporters, gameWaiting, secs, broken] = await Promise.all([
     api.list("messages", "select=id&handled=is.false"),
     api.list("animals", "select=id,name,status,published,checked_on"),
     api.list("goals", "select=id,title,status,published,figures_updated_at,bars:goal_bars(id)"),
@@ -1048,6 +1086,7 @@ async function showHome() {
     api.list("supporters", "select=id"),
     api.list("game_photo_submissions", "select=id"),
     api.list("page_sections", "select=id,page,spot,heading,published"),
+    db("POST", "rpc/broken_links", {}).catch(e => { if (e instanceof SignedOut) throw e; return []; }),
   ]);
   const soon = coming.flat().length;
   const todo = [];
@@ -1088,6 +1127,16 @@ async function showHome() {
   for (const r of help.filter(r => r.published && stale(r.checked_on, 180))) {
     todo.push(`<li><b>${h(r.name)}: still running?</b><small>${r.checked_on ? `Last checked ${h(nice(r.checked_on))}.` : "Never checked."}</small>
       <div class="btns"><button class="btn royal sm" type="button" data-act="checked" data-t="help_resources" data-id="${h(r.id)}">Still running</button><a class="btn ghost sm" href="#/help/${h(r.id)}">Open</a></div></li>`);
+  }
+  // Links the monthly link check found gone (supabase/migrations/20261216_link_checks.sql). "It opens fine" is for one
+  // that works when tapped: some websites turn automatic checks away.
+  const LIST_OF = Object.fromEntries(Object.entries(SECTIONS).map(([k, S]) => [S.table, k]));
+  for (const b of broken || []) {
+    const list = LIST_OF[b.tbl];
+    let site = b.url; try { site = new URL(b.url).hostname.replace(/^www\./, ""); } catch {}
+    const why = b.status ? "The page it goes to isn't there any more (“page not found”)." : "The website it goes to doesn't exist any more.";
+    todo.push(`<li><b>${h(b.label || "A link")}: a link isn't working</b><small>${h(why)} It's a link to ${h(site)}. Found by the monthly link check${b.checked_at ? ` on ${h(niceDay(b.checked_at))}` : ""}.</small>
+      <div class="btns">${list ? `<a class="btn royal sm" href="#/${h(list)}/${h(b.row_id)}">Fix the link</a>` : ""}${safeUrl(b.url) ? `<a class="btn ghost sm" href="${h(safeUrl(b.url))}" target="_blank" rel="noopener">Try it</a>` : ""}<button class="btn ghost sm" type="button" data-act="link-ok" data-t="${h(b.tbl)}" data-id="${h(b.row_id)}" data-url="${h(b.url)}">It opens fine</button></div></li>`);
   }
   // what each tile says under its name
   const counts = {
@@ -2267,7 +2316,7 @@ async function showVisitors(range) {
 /* ---------- one-tap actions ---------- */
 app.addEventListener("click", async e => {
   const b = e.target.closest("[data-act]");
-  if (!b || !["checked", "adopted", "live-now", "msg-done", "msg-undo", "msg-delete", "restore", "forget", "nocount", "clear-counts", "push-on", "push-off", "push-test", "push-nag-off", "w-clear", "signout"].includes(b.dataset.act)) return;
+  if (!b || !["checked", "adopted", "live-now", "msg-done", "msg-undo", "msg-delete", "restore", "forget", "nocount", "clear-counts", "push-on", "push-off", "push-test", "push-nag-off", "w-clear", "link-ok", "signout"].includes(b.dataset.act)) return;
   const id = b.dataset.id;
   try {
     switch (b.dataset.act) {
@@ -2301,6 +2350,12 @@ app.addEventListener("click", async e => {
         if (!confirm("Clear this saved wording? It isn't showing anywhere on the site.")) return;
         await db("POST", "site_text?on_conflict=key", { key: b.dataset.key, body: "" }, "resolution=merge-duplicates,return=minimal");
         toast("Cleared"); break;
+      case "link-ok": { // the link check found it gone, but it works for people: don't flag it again
+        const q = [["tbl", b.dataset.t], ["row_id", id], ["url", b.dataset.url]].map(([k, v]) => `${k}=eq.${encodeURIComponent(v)}`).join("&");
+        const r = await db("PATCH", `link_checks?${q}&select=url`, { opens_fine: true }, "return=representation");
+        if (!r?.length) throw new Error(NOT_SAVED);
+        toast("Okay, that link won't be flagged again ✓"); break;
+      }
       case "nocount":
         try { localStorage.getItem(NOCOUNT) === "1" ? localStorage.removeItem(NOCOUNT) : localStorage.setItem(NOCOUNT, "1"); } catch {}
         break;

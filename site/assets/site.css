@@ -231,6 +231,9 @@ section{padding:44px 0}
 .pet b{font-family:var(--f-disp);font-weight:600;font-size:.98rem;display:block;line-height:1.15}
 .pet small{display:block;font-size:.76rem;line-height:1.3;color:#DCD2FA;margin-top:5px}
 .chip{display:inline-block;white-space:nowrap;font:800 .74rem var(--f-body);letter-spacing:.06em;text-transform:uppercase;padding:4px 9px;border-radius:999px;margin-top:6px}
+/* On the small animal cards a long label (Still looking, Status unknown) wraps inside its tag instead of running
+   past the card's edge. */
+.pet .chip,.mini .chip{white-space:normal;max-width:100%;font-size:.68rem;letter-spacing:.04em;line-height:1.25;padding:3px 8px;border-radius:10px}
 .c-adopted{background:#58F1FD;color:#191333}
 .c-placed{background:#ECB4F5;color:#191333}
 .c-sanct{background:#9BB8F8;color:#191333}
@@ -242,9 +245,12 @@ dialog.journey[open]{display:flex;flex-direction:column}
 dialog.journey::backdrop{background:rgba(25,19,51,.55)}
 .jhead{padding:22px 22px 14px;background:var(--soft);display:flex;gap:14px;align-items:center}
 .jhead .ph{width:72px;height:72px;border-radius:18px;display:grid;place-items:center;font-size:2.2rem;flex:none}
-.jhead h2{font-size:1.5rem}
+.jhead h2,.jhead h1{font-size:1.5rem}
 .jhead{flex:none;padding-right:62px}
 .jbody{padding:18px 22px 22px;overflow-y:auto;overscroll-behavior:contain}
+/* Share their story: under their name and status, on its own line */
+.jshare{display:flex;align-items:center;width:fit-content;max-width:100%;margin-top:10px;border:2px solid var(--royal);background:#fff;color:var(--royal);font:800 .85rem var(--f-body);border-radius:999px;padding:6px 14px;min-height:40px;cursor:pointer;overflow-wrap:anywhere;text-align:left}
+.jshare:hover{background:var(--royal);color:#fff}
 .jstory{margin-bottom:18px}
 .jstory p{margin:0 0 .8em}
 .jstory p:last-child{margin-bottom:0}
@@ -295,7 +301,7 @@ dialog.adv{max-width:min(720px,calc(100vw - 24px))}
 .adv .jhead .ph{position:relative;overflow:hidden}
 .adv .jhead .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .adv #ameta{color:var(--plum);margin-top:4px}
-.adv .jhead h2{overflow-wrap:anywhere}
+.adv .jhead h2,.adv .jhead h1{overflow-wrap:anywhere}
 .adv .jsub{margin-top:18px}
 .adv .jbody>.jsub:first-child{margin-top:0}
 .avids{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
@@ -319,7 +325,8 @@ dialog.adv{max-width:min(720px,calc(100vw - 24px))}
 
 /* hub pages */
 .phead{background:var(--soft);padding:36px 0 30px}
-.phead h1{font-size:clamp(2rem,7vw,3.2rem)}
+.phead h1,.phead .ph1{font-size:clamp(2rem,7vw,3.2rem)}
+.ph1{font-family:var(--f-disp);font-weight:600;line-height:1.12;text-wrap:balance} /* looks like the h1 it stands in for on a post's page */
 .phead .lede{color:var(--plum)}
 .phead .btn.ghost{border-color:var(--plum);color:var(--plum)}
 .split{display:grid;gap:22px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:start}

@@ -68,6 +68,75 @@ async function clean(p, what) {
   await ctx.close();
 }
 
+// ---------- an animal's own link, and Share ----------
+{
+  // a phone with no share menu: Share copies the link
+  const { ctx, p } = await open("animals/", { init: () => {
+    window.__copied = [];
+    Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: s => { window.__copied.push(s); return Promise.resolve(); } }, configurable: true });
+  } });
+  const fit = await p.$$eval(".pet", cs => cs.every(c => { const ch = c.querySelector(".chip"); return !ch || ch.getBoundingClientRect().right <= c.getBoundingClientRect().right + 0.5; }));
+  ok(fit, "on a phone, every card's label (like Still looking) stays inside its card");
+  await p.click('.pet:has-text("Rocket")'); await wait(p, 400);
+  ok(new URL(p.url()).hash === "#rocket-a5", "opening an animal's story gives the address their own link: " + p.url());
+  ok(/Share their story/.test(await text(p, "#jshare")), "their story has a Share button");
+  await p.click("#jshare"); await wait(p, 200);
+  const copied = await p.evaluate(() => window.__copied);
+  ok(copied.length === 1 && copied[0] === B + "animals/#rocket-a5" && /Link copied/.test(await text(p, "#jshare")), "Share copies their link: " + copied.join(" "));
+  await p.click(".jclose"); await wait(p, 200);
+  ok(new URL(p.url()).hash === "", "closing their story takes their link off the address");
+  await p.click('.pet:has-text("Juniper")'); await wait(p, 400);
+  ok(/Share their story/.test(await text(p, "#jshare")) && new URL(p.url()).hash === "#juniper-a4", "the next animal's Share button starts fresh, with their own link");
+  await p.click(".jclose"); await wait(p, 200);
+  await p.evaluate(() => { location.hash = "#main"; }); await wait(p, 300);
+  ok(!(await p.locator("#journey[open]").count()), "other links on the page don't open a story");
+  await ctx.close();
+}
+{
+  // arriving on the link opens their story, and a phone's share menu is used when there is one
+  const { ctx, p } = await open("animals/#rocket-a5", { init: () => { window.__shared = []; navigator.share = d => { window.__shared.push(d); return Promise.resolve(); }; } });
+  ok(await p.locator("#journey[open]").isVisible() && (await text(p, "#jname")) === "Rocket", "arriving on an animal's link opens their story");
+  await p.click("#jshare"); await wait(p, 200);
+  const shared = await p.evaluate(() => window.__shared);
+  ok(shared.length === 1 && shared[0].title === "Rocket" && shared[0].url === B + "animals/#rocket-a5", "with a share menu, Share uses it: " + JSON.stringify(shared));
+  await p.click(".jclose"); await wait(p, 200);
+  await p.evaluate(() => { location.hash = "#a-new-name-a4"; }); await wait(p, 400);
+  ok(await p.locator("#journey[open]").isVisible() && (await text(p, "#jname")) === "Juniper", "a link still finds them by the end, the start of their id, if their name is changed");
+  await p.click(".jclose"); await wait(p, 200);
+  await p.evaluate(() => { location.hash = "#hidden-hank-a8"; }); await wait(p, 400);
+  ok(!(await p.locator("#journey[open]").count()), "a link to an animal visitors can't see opens nothing");
+  await clean(p, "an animal's own link");
+  await ctx.close();
+}
+{
+  // card photos: the small copy where there is one, else the full photo; the story opens with the same small copy
+  const sb = fakeSupabase(), pic = fs.readFileSync(fixture("small.jpg")), ST = SB + "/storage/v1/object/public/photos/";
+  sb.files["animals/juniper.jpg"] = pic; sb.files["animals/juniper.sm.jpg"] = pic; sb.files["animals/rocket.jpg"] = pic;
+  sb.D.animals.find(a => a.id === "a4").photo_url = ST + "animals/juniper.jpg";
+  sb.D.animals.find(a => a.id === "a5").photo_url = ST + "animals/rocket.jpg";
+  const { ctx, p } = await open("animals/", { sb });
+  const shown = async name => { const img = p.locator(`.pet:has-text("${name}") img`); await img.scrollIntoViewIfNeeded(); await wait(p, 500);
+    return img.evaluate(i => ({ src: i.currentSrc.replace(/^.*\/photos\//, ""), ok: i.complete && i.naturalWidth > 0 })); };
+  const j = await shown("Juniper"), r = await shown("Rocket");
+  ok(j.src === "animals/juniper.sm.jpg" && j.ok, "a card shows the photo's small copy: " + JSON.stringify(j));
+  ok(r.src === "animals/rocket.jpg" && r.ok, "with no small copy yet, the card shows the full photo instead: " + JSON.stringify(r));
+  await p.click('.pet:has-text("Juniper")'); await wait(p, 400);
+  ok(/juniper\.sm\.jpg$/.test(await p.locator("#jpic img").getAttribute("src")), "their story's picture uses the small copy too");
+  await p.click(".jclose"); await wait(p, 200);
+  await clean(p, "small copies");
+  await ctx.close();
+}
+{
+  // shared from the home page, the link still goes to Happy Tails
+  const { ctx, p } = await open("", { init: () => { window.__shared = []; navigator.share = d => { window.__shared.push(d); return Promise.resolve(); }; } });
+  await p.click('[data-wall] .pet:has-text("Rocket")'); await wait(p, 400);
+  await p.click("#jshare"); await wait(p, 200);
+  const shared = await p.evaluate(() => window.__shared);
+  ok(shared.length === 1 && shared[0].url === B + "animals/#rocket-a5", "Share on the home page links to their story on Happy Tails: " + JSON.stringify(shared));
+  await ctx.close();
+}
+
 // ---------- shelter goals ----------
 {
   const { ctx, p } = await open("shelter-goals/");
