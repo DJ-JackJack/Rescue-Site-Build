@@ -10,6 +10,9 @@
 //   {"action":"gamephoto"}, and it does the same with game_photo_claim.
 // - When someone sends a video link through the Send a Video page, the video_notify trigger calls it with
 //   {"action":"video"}, and it does the same with video_claim. The alert names only the credit they asked for.
+// - When someone sends a memorial, or leaves words for an animal, on A Place for the Lost, the memorial_notify trigger
+//   calls it with {"action":"memorial"} or {"action":"memorialcomment"}, and it does the same with memorial_claim or
+//   memorial_comment_claim. The alert names only the pet, never the story or the words.
 // - Every 5 minutes, if something scheduled has gone live, the database's announce-scheduled job calls it with
 //   {"action":"live"}. Again it trusts nothing in the call: it asks the database (live_claim) what has gone live and
 //   not been announced yet, and announces each one once.
@@ -119,6 +122,20 @@ async function announceVideos() {
   return { sent: await deliver(subs, { ...data, url: "./#/reactions" }, "video"), items: items.length };
 }
 
+// Memorials and words for an animal, sent on A Place for the Lost (they wait unseen; the alert names only the pet).
+async function announceMemorials(comments: boolean) {
+  const { items = [] } = (await db(`rpc/${comments ? "memorial_comment_claim" : "memorial_claim"}`, { method: "POST", body: "{}" })) || {};
+  if (!items.length) return { sent: 0, items: 0 };
+  const pet = (i: { name?: string }) => short(String(i.name || "a pet"), 60);
+  const data = comments
+    ? (items.length === 1 ? { title: `${BRAND} Words for ${pet(items[0])}`, body: "On A Place for the Lost, waiting for you" }
+      : { title: `${BRAND} ${items.length} new words on A Place for the Lost`, body: `Latest: for ${pet(items[items.length - 1])}` })
+    : (items.length === 1 ? { title: `${BRAND} A memorial for ${pet(items[0])}`, body: "On A Place for the Lost, waiting for you" }
+      : { title: `${BRAND} ${items.length} new memorials`, body: `Latest: ${pet(items[items.length - 1])}` });
+  const subs: Sub[] = await db("push_subscriptions?select=endpoint,p256dh,auth");
+  return { sent: await deliver(subs, { ...data, url: comments ? "./#/lostwords" : "./#/memorials" }, comments ? "memorialcomment" : "memorial"), items: items.length };
+}
+
 // Things that were scheduled and have now gone live on the site.
 async function announceLive() {
   const { items = [] } = (await db("rpc/live_claim", { method: "POST", body: "{}" })) || {};
@@ -153,6 +170,8 @@ Deno.serve(async req => {
     if (body.action === "fanart") return reply(200, await announceFanart());
     if (body.action === "gamephoto") return reply(200, await announceGamePhotos());
     if (body.action === "video") return reply(200, await announceVideos());
+    if (body.action === "memorial") return reply(200, await announceMemorials(false));
+    if (body.action === "memorialcomment") return reply(200, await announceMemorials(true));
     return reply(200, await announceNew());
   } catch (e) {
     console.error(String(e));

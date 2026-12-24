@@ -1,0 +1,98 @@
+<!--{"title":"A Place for the Lost","description":"A memorial wall for the animals we've lost, and the ones you have: their photos, names and stories, with grief support and books for children.","path":"a-place-for-the-lost/","noindex":true,"bodyclass":"lost"}-->
+<!-- Not in the menu or the sitemap until Taea says launch: reachable only by its link, and kept out of search engines. -->
+<div class="phead lost-head">
+  <div class="wrap">
+    <p class="eyebrow">In memory</p>
+    <h1>A Place for the Lost</h1>
+    <p class="lede">A place to remember the animals we've lost, and the ones you have.</p>
+    <nav class="jump" aria-label="On this page"><a href="#wall">The wall</a><a href="#add">Add your pet</a><a href="#grief">Grief support</a><a href="#books" data-lost-books-link hidden>Books for children</a></nav>
+  </div>
+</div>
+
+<section id="ours" class="lost-ours">
+  <div class="wrap lost-top">
+    <div class="lost-intro">
+      <div data-text="lost.intro" data-label="Your words at the top of A Place for the Lost">
+        <p>Working with open-intake shelters means accepting loss, and the pain that comes with it.</p>
+        <p>We accept that cost to help the animals who need it most. These are some of the ones we've lost along the way. We remember every one of them.</p>
+      </div>
+    </div>
+    <ul class="lost-cards lost-cards-ours" data-lost-ours hidden></ul>
+  </div>
+</section>
+
+<section id="wall" class="lost-wall">
+  <div class="wrap">
+    <h2 class="h2">The wall</h2>
+    <p class="lede">Pets remembered by the people who loved them.</p>
+    <ul class="lost-cards" data-lost-wall hidden></ul>
+    <p class="lost-empty" data-lost-empty hidden>No one has been added to the wall yet. You can add your pet <a href="#add">below</a>.</p>
+  </div>
+</section>
+
+<section id="add" class="lost-add">
+  <div class="wrap">
+    <div class="formcard lost-paper">
+      <h2 class="h2" style="font-size:1.5rem">Add your pet to the wall</h2>
+      <p class="lede" style="margin-bottom:16px">Every memorial is read before it goes on the wall, so yours won't show straight away.</p>
+      <form class="form" method="post" data-lost-form>
+        <label>A photo of them<input name="image" type="file" accept="image/*" required></label>
+        <div class="fa-preview" hidden><img alt="Your photo, ready to send"></div>
+        <label>Their name<input name="name" required maxlength="80" autocomplete="off"></label>
+        <label>Their story<textarea name="story" rows="6" required maxlength="3000" placeholder="Who they were, what you loved about them, anything you'd like people to know."></textarea><small>Please leave out last names, addresses and anything that shows where someone lives.</small></label>
+        <label>Your email (optional)<input name="email" type="email" autocomplete="email" maxlength="200"><small>Only if you'd like to be reachable about your memorial. It's never shown. Leave it blank to stay anonymous.</small></label>
+        <fieldset><legend>Before you send</legend>
+          <div class="ticks">
+            <label class="tick"><input type="checkbox" name="ok" value="yes" required> They were my pet, or their family said it's OK, and it's OK to show their photo, name and story on this page.</label>
+            <label class="tick"><input type="checkbox" name="age" value="yes" required> I'm 13 or older, or I'm a parent or guardian sending this for my child.</label>
+          </div>
+        </fieldset>
+        <label class="sr" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
+        <button class="btn royal" type="submit">Send their memorial</button>
+        <p class="formmsg" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section id="grief" class="lost-help">
+  <div class="wrap">
+    <div class="lost-help-box">
+      <p class="eyebrow">If you're grieving</p>
+      <h2 class="h2">Losing a pet is real grief.</h2>
+      <p class="lede">You don't have to get through it alone. These people are there to listen.</p>
+      <ul class="lost-links" data-lost-links="grief" hidden></ul>
+      <p class="small lost-more">More support, including crisis lines, is on <a href="{{base}}care-for-yourself/#grief">Caring for Yourself</a>.</p>
+    </div>
+  </div>
+</section>
+
+<section id="books" class="lost-books" data-lost-books hidden>
+  <div class="wrap">
+    <h2 class="h2">Books for children</h2>
+    <p class="lede">Gentle books to read together when a child is missing a pet.</p>
+    <ul class="lost-booklist" data-lost-links="book"></ul>
+  </div>
+</section>
+
+<dialog class="lost-dlg" id="lost-dlg" aria-labelledby="lost-dlg-name">
+  <button class="jclose" type="button" aria-label="Close">✕</button>
+  <div class="lost-dlg-body">
+    <figure class="lost-photo"><img alt=""></figure>
+    <h2 id="lost-dlg-name"></h2>
+    <div class="lost-full"></div>
+    <div class="lost-words-wrap" hidden>
+      <h3 class="jsub">Words for them</h3>
+      <ul class="lost-words"></ul>
+    </div>
+    <form class="form lost-say" method="post" data-lost-say>
+      <h3 class="jsub">Leave a few words</h3>
+      <label><span class="sr">Your words</span><textarea name="body" rows="3" required maxlength="1000"></textarea></label>
+      <label>Your first name (optional)<input name="name" maxlength="60" autocomplete="given-name"><small>Shown with your words. Leave it blank if you'd rather not.</small></label>
+      <label class="sr" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
+      <p class="small">Your words are read before they show here.</p>
+      <button class="btn royal" type="submit">Send</button>
+      <p class="formmsg" role="status" aria-live="polite"></p>
+    </form>
+  </div>
+</dialog>

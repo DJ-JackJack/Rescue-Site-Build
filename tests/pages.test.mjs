@@ -11,6 +11,7 @@ const SB = JSON.parse(fs.readFileSync(new URL("../site/supabase.json", import.me
 const sitemap = fs.readFileSync(new URL("../_site/sitemap.xml", import.meta.url), "utf8");
 const paths = [...sitemap.matchAll(/<loc>[^<]*?(\/[^<]*)<\/loc>/g)].map(m => new URL(m[1], B).pathname);
 paths.push("/send-a-photo/"); // kept out of the sitemap while Matching is on the shelf, but still a page
+paths.push("/a-place-for-the-lost/"); // kept out of the sitemap and the menu until Tay says it's ready
 const server = await start(PORT);
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });

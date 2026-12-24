@@ -967,8 +967,8 @@ async function renderFanart(el) {
 
 // The art is redrawn here before it's sent: a JPEG of at most 2000 pixels a side, which carries only the picture,
 // never the location, camera or date hidden in a photo. Transparent parts come out white.
-async function shrinkArt(file) {
-  if (file.type && !file.type.startsWith("image/")) throw new Error(t("js.fanart.not-image", "That file isn't a picture. Try a photo or a scan of your art."));
+async function shrinkArt(file, notImage) {
+  if (file.type && !file.type.startsWith("image/")) throw new Error(notImage?.() || t("js.fanart.not-image", "That file isn't a picture. Try a photo or a scan of your art."));
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
@@ -986,9 +986,9 @@ async function shrinkArt(file) {
     return { blob, w: c.width, h: c.height };
   } finally { URL.revokeObjectURL(url); }
 }
-// A form that sends a picture (the Fan Art page and the Send a Photo page): the picture is redrawn and previewed as soon
-// as it's picked, then sent with the form's other fields to an Edge Function. o: { endpoint, fields, thanks, msgs, failed }
-// (msgs: what to say for each error the function can answer with).
+// A form that sends a picture (the Fan Art, Send a Photo and A Place for the Lost pages): the picture is redrawn and previewed as soon
+// as it's picked, then sent with the form's other fields to an Edge Function. o: { endpoint, fields, thanks, msgs, failed,
+// notImage } (msgs: what to say for each error the function can answer with; notImage: for a file that isn't a picture).
 function setupSendForm(form, o) {
   const file = form.elements.image, prev = $(".fa-preview", form), msg = $(".formmsg", form), btn = $("button[type=submit]", form);
   let ready = null, shown = "";
@@ -998,7 +998,7 @@ function setupSendForm(form, o) {
     ready = null; clearPreview();
     const f = file.files[0];
     if (!f) return null;
-    ready = await shrinkArt(f);
+    ready = await shrinkArt(f, o.notImage);
     $("img", prev).src = shown = URL.createObjectURL(ready.blob);
     prev.hidden = false;
     return ready;
@@ -1041,6 +1041,128 @@ function setupFanartForm(form) {
       slow: t("js.fanart.slow", "That's a lot of art from this email today. Please try again tomorrow."),
       link: t("js.fanart.link", "That link doesn't look right. It should start with https://") }),
     failed: () => t("js.fanart.failed", "Couldn't send right now. Please try again, or send it to {name} on TikTok or Instagram.", { name: WHO }),
+  });
+}
+
+/* ---------- A Place for the Lost: a memorial wall ----------
+   Taea's own animals at the top, beside her words, then the ones visitors sent that she approved: each a scrapbook
+   card with a photo, their name and their story. Tapping "Read more" opens one with the words visitors left for them
+   (only words she approved) and a form to leave a few words, which wait unseen until she approves them. The form
+   lower down sends a memorial to submit-memorial, where it waits the same way. Then grief support links and books for
+   children, each shown only once she's ticked it. Nothing on the page counts or ranks anything. */
+const LOST_HASH = /^#m-([0-9a-f-]{36})$/;
+async function renderLost() {
+  const oursEl = $("[data-lost-ours]"), wallEl = $("[data-lost-wall]"), dlg = $("#lost-dlg");
+  const [mem, words, links] = await Promise.all([
+    q("memorials", "select=id,name,story,photo_url,photo_alt,w,h,ours&order=sort.asc,created_at.desc").catch(() => null),
+    q("memorial_comments", "select=id,memorial_id,name,body&order=created_at.asc").catch(() => []),
+    q("memorial_links", "select=id,kind,title,by,url,phone,note,photo_url,photo_alt&order=sort.asc,created_at.asc").catch(() => []),
+  ]);
+  await wordingReady;
+  const rows = (mem || []).filter(r => photoUrl(r.photo_url)), byId = new Map(rows.map(r => [r.id, r]));
+  const altOf = r => r.photo_alt || t("js.lost.alt", "A photo of {name}", { name: r.name });
+  const card = r => {
+    const size = r.w > 0 && r.h > 0 ? ` width="${h(r.w)}" height="${h(r.h)}"` : "";
+    return `<li class="lost-card" id="m-${h(r.id)}"${ed("memorials", r.id, r.name)}>
+      <figure class="lost-photo"><img src="${h(photoUrl(r.photo_url))}" alt="${h(altOf(r))}"${size} loading="lazy"></figure>
+      <h3 class="lost-name">${h(r.name)}</h3>${r.story ? `<p class="lost-story">${h(r.story)}</p>` : ""}
+      <button type="button" class="lost-open" data-lost="${h(r.id)}">${h(t("js.lost.open", "Read more, or leave a few words"))}<span class="sr"> (${h(r.name)})</span></button></li>`;
+  };
+  const ours = rows.filter(r => r.ours), wall = rows.filter(r => !r.ours);
+  if (oursEl && ours.length) { oursEl.innerHTML = ours.map(card).join(""); oursEl.hidden = false; }
+  if (wallEl && wall.length) { wallEl.innerHTML = wall.map(card).join(""); wallEl.hidden = false; }
+  $$("[data-lost-empty]").forEach(x => { x.hidden = mem === null || wall.length > 0; }); // never "no one yet" when it just didn't load
+
+  // grief support and books, in the order she set
+  const tel = p => String(p).replace(/[^\d+]/g, "");
+  const grief = links.filter(l => l.kind === "grief"), books = links.filter(l => l.kind === "book");
+  $$('[data-lost-links="grief"]').forEach(el => {
+    if (!grief.length) return;
+    el.innerHTML = grief.map(l => {
+      const url = safeUrl(l.url);
+      return `<li class="lost-link"${ed("lostlinks", l.id, l.title)}><b>${url ? `<a href="${h(url)}" target="_blank" rel="noopener">${h(l.title)}</a>` : h(l.title)}</b>${l.by ? `<small>${h(l.by)}</small>` : ""}
+        ${l.phone && tel(l.phone).length >= 7 ? `<a class="lost-phone" href="tel:${h(tel(l.phone))}">${h(l.phone)}</a>` : l.phone ? `<span class="lost-phone">${h(l.phone)}</span>` : ""}${l.note ? `<p>${h(l.note)}</p>` : ""}</li>`;
+    }).join("");
+    el.hidden = false;
+  });
+  $$('[data-lost-links="book"]').forEach(el => {
+    if (!books.length) return;
+    el.innerHTML = books.map(l => {
+      const url = safeUrl(l.url), cover = photoUrl(l.photo_url);
+      return `<li class="lost-book"${ed("lostlinks", l.id, l.title)}>${cover ? `<img src="${h(cover)}" alt="${h(l.photo_alt || t("js.lost.cover", "The cover of {title}", { title: l.title }))}" loading="lazy">` : `<span class="lost-book-blank" aria-hidden="true">📖</span>`}
+        <div><b>${h(l.title)}</b>${l.by ? `<small>${h(t("js.lost.book-by", "by {name}", { name: l.by }))}</small>` : ""}${l.note ? `<p>${h(l.note)}</p>` : ""}${url ? `<a href="${h(url)}" target="_blank" rel="noopener">${h(t("js.lost.book-link", "About this book"))}</a>` : ""}</div></li>`;
+    }).join("");
+    $$("[data-lost-books],[data-lost-books-link]").forEach(x => { x.hidden = false; });
+  });
+
+  if (!dlg) return;
+  const form = $("form[data-lost-say]", dlg), msg = $(".formmsg", form), btn = $("button[type=submit]", form);
+  const say = (text, bad) => { msg.className = "formmsg" + (bad ? " is-err" : text ? " is-ok" : ""); msg.textContent = text; };
+  const open = id => {
+    const r = byId.get(id);
+    if (!r) return;
+    dlg.dataset.id = id;
+    const img = $(".lost-photo img", dlg);
+    img.src = photoUrl(r.photo_url); img.alt = altOf(r);
+    $("#lost-dlg-name").textContent = r.name;
+    $(".lost-full", dlg).innerHTML = r.story ? blockHTML(r.story) : "";
+    const theirs = words.filter(w => w.memorial_id === id);
+    $(".lost-words", dlg).innerHTML = theirs.map(w => `<li><p>${blockHTML(w.body, true)}</p>${w.name ? `<small>${h(w.name)}</small>` : ""}</li>`).join("");
+    $(".lost-words-wrap", dlg).hidden = !theirs.length;
+    form.reset(); say("");
+    $(".lost-dlg-body", dlg).scrollTop = 0;
+    if (!dlg.open) dlg.showModal ? dlg.showModal() : dlg.setAttribute("open", "");
+    history.replaceState(null, "", `#m-${id}`);
+  };
+  document.addEventListener("click", e => {
+    const b = e.target.closest(".lost-open");
+    if (b && !document.body.classList.contains("penmode")) open(b.dataset.lost);
+  });
+  $(".jclose", dlg).addEventListener("click", () => dlg.close());
+  dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener("close", () => {
+    if (LOST_HASH.test(location.hash)) history.replaceState(null, "", location.pathname + location.search);
+    $(`[data-lost="${CSS.escape(dlg.dataset.id || "")}"]`)?.focus();
+  });
+  const fromHash = () => { const m = location.hash.match(LOST_HASH); if (m && byId.has(m[1])) open(m[1]); };
+  addEventListener("hashchange", fromHash);
+  fromHash();
+
+  // a few words for them: they wait, unseen, until Taea approves them
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const fd = new FormData(form), val = k => String(fd.get(k) || "").trim() || null;
+    const thanks = () => t("js.lost.said", "Thank you. Your words were received, and they're waiting for approval.");
+    if (fd.get("website")) { form.reset(); return say(thanks()); } // bot trap
+    if (!val("body")) return say(t("js.lost.say-empty", "Write a few words first."), true);
+    btn.disabled = true; say(t("js.form.sending", "Sending…"));
+    try {
+      let r;
+      try {
+        r = await fetch(`${S.supabaseUrl}/rest/v1/rpc/submit_memorial_comment`, {
+          method: "POST", headers: { apikey: S.supabaseKey, "Content-Type": "application/json" },
+          body: JSON.stringify({ p_memorial: dlg.dataset.id, p_body: val("body"), p_name: val("name") }),
+        });
+      } catch { throw new Error("fail"); }
+      if (!r.ok) throw new Error(/slow down/.test(await r.text()) ? "slow" : "fail");
+      form.reset();
+      say(thanks());
+    } catch (err) {
+      say(err.message === "slow" ? t("js.lost.say-slow", "A lot of words have been left in the last hour. Please try again a little later.")
+        : t("js.lost.say-failed", "Couldn't send right now. Please try again."), true);
+    } finally { btn.disabled = false; }
+  });
+}
+function setupLostForm(form) {
+  setupSendForm(form, {
+    endpoint: "submit-memorial", fields: ["name", "story", "email", "ok", "age"],
+    notImage: () => t("js.lost.not-image", "That file isn't a picture. Try a photo of them."),
+    thanks: () => t("js.lost.thanks", "Thank you. Your memorial was received, and it's waiting for approval."),
+    msgs: () => ({ ...PICTURE_MSGS(),
+      pick: t("js.lost.pick", "Pick a photo of them first."),
+      fields: t("js.lost.fields", "Please add their name and their story."),
+      slow: t("js.lost.slow", "A lot of memorials have been sent for now. Please try again later.") }),
+    failed: () => t("js.lost.failed", "Couldn't send right now. Please try again."),
   });
 }
 
@@ -1333,12 +1455,14 @@ document.addEventListener("click", e => {
 const EDIT_LISTS = { squawk: "Twin Squawk posts", animals: "Animals", goals: "Shelter goals", partners: "Rescues and shelters", events: "Events",
   collabs: "Working together", fosters: "Foster programs", sniffari: "Sniffari programs", adventures: "Our day outs", videos: "Day-out videos",
   places: "Dog-friendly places", help: "Help listings", supporters: "Supporters", fanart: "Fan art",
-  situations: "Go on Green situations", scenarios: "What Would You Do? scenarios", pairs: "Matching pairs", questions: "Game questions", gameart: "Game pictures", checks: "Checked by" };
+  situations: "Go on Green situations", scenarios: "What Would You Do? scenarios", pairs: "Matching pairs", questions: "Game questions", gameart: "Game pictures", checks: "Checked by",
+  memorials: "A Place for the Lost", lostlinks: "Grief links and books" };
 // the lists each page shows, so the menu offers them even while the page has none yet
 const PAGE_LISTS = { home: ["animals", "goals"], animals: ["animals"], stories: ["animals"], "willow-woods": ["animals", "goals", "events", "collabs"],
   rescues: ["partners", "animals", "events", "collabs"], "shelter-goals": ["goals"], sniffari: ["sniffari", "adventures", "videos", "places"],
   foster: ["fosters"], help: ["help"], "care-for-yourself": ["help"], wildlife: ["help"], "twin-squawk": ["squawk"],
-  supporters: ["supporters"], "fan-art": ["fanart"], "animal-guardian-alliance": ["situations", "scenarios", "questions", "gameart", "checks", "pairs"], "send-a-photo": ["pairs"] };
+  supporters: ["supporters"], "fan-art": ["fanart"], "animal-guardian-alliance": ["situations", "scenarios", "questions", "gameart", "checks", "pairs"], "send-a-photo": ["pairs"],
+  "a-place-for-the-lost": ["memorials", "lostlinks"] };
 let editor = false;
 try { editor = !!localStorage.getItem("tt-editor-session"); } catch {}
 if (editor && S.scope) {
@@ -1495,6 +1619,8 @@ $$("[data-articles]").forEach(renderArticles);
 $$("[data-supporters]").forEach(renderSupporters);
 $$("[data-fanart]").forEach(renderFanart);
 $$("form[data-fanart-form]").forEach(setupFanartForm);
+if ($("[data-lost-ours],[data-lost-wall]")) renderLost();
+$$("form[data-lost-form]").forEach(setupLostForm);
 $$("[data-gamephoto-wishlist]").forEach(renderGamePhotoWishlist);
 $$("[data-gamephoto-thanks]").forEach(renderGamePhotoThanks);
 $$("form[data-gamephoto-form]").forEach(setupGamePhotoForm);
