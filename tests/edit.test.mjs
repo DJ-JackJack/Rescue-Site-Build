@@ -578,6 +578,85 @@ async function signIn(p, password = "right-pass") {
   await ctx.close();
 }
 
+// ---------- A Place for the Lost: memorials and comments wait for approval ----------
+{
+  const { ctx, p, sb } = await newPage(browser, { session: true });
+  await p.goto(E); await wait(p, 800);
+  const todo = (await p.locator(".todo").innerText()).replace(/\s+/g, " ");
+  const tiles = await p.$$eval(".tile", ts => Object.fromEntries(ts.map(t => [t.getAttribute("href"), t.innerText.replace(/\s+/g, " ").trim()])));
+  ok(/1 memorial waiting for you/.test(todo) && /1 memorial comment waiting for you/.test(todo), "needs attention: a memorial and a comment waiting (not the ones on hold)");
+  ok(/1 waiting/.test(tiles["#/memorials"]) && /1 waiting/.test(tiles["#/lostwords"]) && /2 of 3 showing/.test(tiles["#/lostlinks"]), "the tiles say what's waiting: " + [tiles["#/memorials"], tiles["#/lostwords"], tiles["#/lostlinks"]].join(" / "));
+  await p.goto(E + "#/memorials"); await wait(p, 900);
+  const app = await p.locator("#app").innerText();
+  ok(/Rusty<img/.test(app) && /On hold/.test(app) && /Bean/.test(app), "the memorial list shows what's waiting and what's on hold, names as plain text");
+  ok((await p.locator(".fa-wait img[data-bucket='memorial-inbox']").first().getAttribute("src") || "").startsWith("blob:"), "with the photos they sent, loaded privately");
+  await p.goto(E + "#/memorial-review/ms1"); await wait(p, 900);
+  ok(/Rusty<img/.test(await h1(p)) && (await p.locator(".fa-big img").getAttribute("src")).startsWith("blob:") && /rusty@example\.com/.test(await p.locator("#app").innerText()), "the review shows their photo, privately, and the email they gave");
+  ok((await p.locator('#app a[href^="mailto:rusty@example.com"]').count()) === 1, "with a way to ask them a question");
+  await p.click('#mem-review [type="submit"]'); await wait(p, 300);
+  ok(/fix the highlighted/.test(await p.locator("#mem-review .formmsg").innerText()) && !writes(sb, "memorials", "POST").length, "approving needs a description of the photo first");
+  await p.fill('#mem-review [name="photo_alt"]', "Rusty on the beach");
+  await p.fill('#mem-review [name="name"]', "Rusty");
+  await p.click('#mem-review [type="submit"]'); await wait(p, 1500);
+  const added = writes(sb, "memorials", "POST")[0]?.body || {};
+  ok(added.name === "Rusty" && added.ours === false && added.published === true && added.photo_alt === "Rusty on the beach" && /He loved the beach/.test(added.story) && added.photo_url?.includes("/photos/memorials/") && !("email" in added),
+    "Approve puts it on the wall as she tidied it, with a fresh public copy of the photo, and never the email");
+  ok(sb.log.some(l => l.inboxDeleted?.includes("ms1.jpg") && l.bucket === "memorial-inbox") && !sb.D.memorial_submissions.some(x => x.id === "ms1"), "and clears the private photo, the submission and their email");
+  ok(!(await pwned(p)) && !p.errs.length, "memorial review: no errors" + errors(p));
+  await ctx.close();
+}
+{
+  const { ctx, p, sb } = await newPage(browser, { session: true });
+  await p.goto(E + "#/memorial-review/ms2"); await wait(p, 900);
+  ok(/chose to stay anonymous/.test(await p.locator("#app").innerText()) && !(await p.locator('#app a[href^="mailto:"]').count()), "an anonymous one says so, with no way to email them");
+  await p.click('#mem-review [data-mem="hold"]'); await wait(p, 700);
+  const w = writes(sb, "memorial_submissions", "PATCH");
+  ok(w.length === 1 && JSON.stringify(w[0].body) === '{"held":false}' && /off hold/.test(await toast(p)), "Take it off hold changes only that");
+  await p.goto(E + "#/memorial-review/ms1"); await wait(p, 900);
+  await p.click('#mem-review [data-mem="hold"]'); await wait(p, 700);
+  ok(JSON.stringify(writes(sb, "memorial_submissions", "PATCH")[1]?.body) === '{"held":true}' && sb.D.memorial_submissions.find(x => x.id === "ms1").held, "Hold for now keeps it, on hold");
+  await p.goto(E + "#/memorial-review/ms1"); await wait(p, 900);
+  const before = sb.writes().length;
+  await p.click('#mem-review [data-mem="reject"]'); await wait(p, 900);
+  ok(/Reject this memorial\?/.test(p.dialogs.at(-1)) && /Nothing is sent to them/.test(p.dialogs.at(-1)), "Reject asks first, and says nothing is sent to them");
+  ok(!sb.D.memorial_submissions.some(x => x.id === "ms1") && sb.log.some(l => l.inboxDeleted?.includes("ms1.jpg")) && !writes(sb, "memorials", "POST").length, "then deletes it and its photo without showing it");
+  ok(!sb.writes().slice(before).some(w => w.method === "POST" || w.method === "PATCH"), "and sends nothing to anyone: it only deletes");
+  await ctx.close();
+}
+{
+  const { ctx, p, sb } = await newPage(browser, { session: true });
+  await p.goto(E + "#/lostwords"); await wait(p, 800);
+  const items = await p.locator(".msg").allInnerTexts();
+  ok(items.length === 1 && /For Old Blue<img/.test(items[0]) && /Waiting for a look/.test(items[0]) && /didn't give a name/.test(items[0]), "New shows the new comment, which animal it's for, as plain text");
+  await p.locator('.msg [data-act="lw-ok"]').click(); await wait(p, 700);
+  const w = writes(sb, "memorial_comments", "PATCH")[0]?.body || {};
+  ok(w.approved === true && w.held === false && Date.now() - new Date(w.approved_at) < 60e3 && Object.keys(w).sort().join() === "approved,approved_at,held" && /No new comments/.test(await p.locator("#app").innerText()),
+    "Approve puts it on the page, and changes nothing else");
+  await p.goto(E + "#/lostwords/held"); await wait(p, 600);
+  ok((await p.locator(".msg").count()) === 1 && /On hold for now/.test(await p.locator(".msg").innerText()), "On hold shows the held one");
+  await p.locator('.msg [data-act="lw-unhold"]').click(); await wait(p, 700);
+  ok(sb.D.memorial_comments.find(c => c.id === "mc3").held === false, "Take off hold moves it back to new");
+  await p.goto(E + "#/lostwords"); await wait(p, 600);
+  await p.locator('.msg [data-act="lw-reject"]').click(); await wait(p, 700);
+  ok(/Reject this comment\?/.test(p.dialogs.at(-1)) && /Nothing is sent/.test(p.dialogs.at(-1)) && !sb.D.memorial_comments.some(c => c.id === "mc3"), "Reject asks, then deletes it");
+  await p.goto(E + "#/lostwords/shown"); await wait(p, 600);
+  ok((await p.locator(".msg").count()) === 3, "On the page shows the approved ones");
+  await p.locator('.msg [data-act="lw-remove"]').first().click(); await wait(p, 700);
+  ok(/Take this comment off the page\?/.test(p.dialogs.at(-1)) && sb.D.memorial_comments.length === 2, "Take it off the page asks, then deletes it");
+  ok(!(await pwned(p)) && !p.errs.length, "memorial comments: no errors" + errors(p));
+  await ctx.close();
+}
+{
+  const { ctx, p } = await newPage(browser, { session: true });
+  await p.goto(E + "#/lostlinks/new"); await wait(p, 700);
+  ok(await p.locator('.field[data-f="phone"]').isVisible() && await p.locator('.field[data-f="photo_url"]').isHidden(), "a grief link has a phone number, and no cover");
+  await p.locator('[name="kind"][value="book"]').check({ force: true }); await wait(p, 300);
+  ok(await p.locator('.field[data-f="phone"]').isHidden() && await p.locator('.field[data-f="photo_url"]').isVisible(), "a book has a cover, and no phone number");
+  await p.goto(E + "#/memorials/new"); await wait(p, 700);
+  ok(await p.locator('[name="ours"]').isChecked() && await p.locator('.field[data-f="photo_alt"]').isVisible(), "a memorial added here is one of ours to start with");
+  await ctx.close();
+}
+
 // ---------- recently deleted ----------
 {
   const { ctx, p, sb } = await newPage(browser, { session: true });

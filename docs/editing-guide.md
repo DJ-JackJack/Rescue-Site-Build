@@ -22,6 +22,7 @@ Forgot your password? It can be reset in Supabase: Authentication → Users → 
 - **New messages** from the forms on the site.
 - **New fan art** sent through the Fan Art page, waiting for you to approve or decline it.
 - **Videos sent for reactions** through the Send a Video page.
+- **Memorials and memorial comments** sent on A Place for the Lost, waiting for you to approve them. Ones you've put on hold aren't listed here; they wait on the memorial screen.
 - **A dog who's still looking and hasn't been checked in 3 weeks.**
   - Tap **Still available** once you've confirmed they're still at the shelter.
   - Tap **Adopted!** if they've gone home.
@@ -44,6 +45,7 @@ Below that, every tile is grouped under the part of the site it changes, and eac
 | Animal Guardian Alliance games | Go on Green, Scenarios, Questions, Pictures, Checked by, Matching |
 | Every page | Wording, Photos, Sections |
 | Help pages | Help listings |
+| A Place for the Lost | Memorial wall, Memorial comments, Grief links and books |
 | Inbox and settings | Messages, Reaction videos, Visitors, Recently deleted, Settings |
 
 ## Common jobs
@@ -110,6 +112,11 @@ Below that, every tile is grouped under the part of the site it changes, and eac
 | Answer a message | Messages → **Reply by email** opens your email app. Then tap **Mark done**. |
 | Look at a video someone sent for a reaction | You get a phone notification (if they're on) and it's under **Needs attention**. Or tap **Reaction videos**. Each one shows the link, who made it, the name they'd like to be credited as, their note and their email. **Watch it** opens the video in a new tab. **Ask them a question** opens an email to them. Tap **Mark done** once you've looked at it (**Move back to new** undoes that). Ones marked done are deleted 90 days later, so their email isn't kept. **Delete** removes one for good straight away. **Nothing on that screen ever shows on the site.** |
 | Point people to the Send a Video page | Share its link: terrortwinsflock.com/send-a-video/. No menu or page links to it yet. To change what it says, like adding your own instructions, open it on the site while signed in and tap **✎ Edit**, then **✏️ Wording on this page**. |
+| Look at a memorial someone sent | You get a phone notification with the pet's name (if they're on) and it's under **Needs attention**. Or tap **Memorial wall**: memorials people sent wait at the top, with **On hold** ones under them. Tap **Look at it**. You'll see the photo, the name, the story and their email, or that they chose to stay anonymous. **Nothing they send is on the page until you approve it.** To approve one, write a few words about what's in the photo for people who can't see it, tidy the name and story if they need it (take out a last name, an address, or anything that shows where someone lives), and tap **Approve and put it on the wall**: it's on the wall straight away, and the copy they sent and their email are deleted. **Hold for now** keeps it on that screen, off the start screen's list, until you decide (**Take it off hold** puts it back). **Reject** deletes it and their email for good. **Nothing is ever sent to them**, whatever you choose. **Ask them a question** shows only if they gave an email. |
+| Add one of your own animals to A Place for the Lost | **Memorial wall** → **+ Add memorial**. Add their photo, what's in it, their name and a short line about them, and leave **One of ours** on: yours sit at the top of the page, beside your words. The arrows on the list change the order. Your words at the top are in **Wording** (search "A Place for the Lost"). |
+| Read the comments left for the animals | You get a phone notification with the animal's name (if they're on) and it's under **Needs attention**. Or tap **Memorial comments**. **New** shows ones waiting for you: **Approve** shows it under that animal on the page, **Hold** keeps it under **On hold**, and **Reject** deletes it. **On the page** lists the ones showing, with **Take it off the page**. Nothing is sent to anyone either way. |
+| Choose the grief links and books | **Grief links and books**. The grief support links that came with the page start hidden: open one, check it, and turn on **Show on the site**. **+ Add link or book** adds another: pick **Grief support** (with a phone number to tap) or **A book for children** (with a cover, only one you're allowed to show). The books section shows on the page once there's a book turned on. |
+| Point people to A Place for the Lost | Share its link: terrortwinsflock.com/a-place-for-the-lost/. Until you're ready, no menu or page links to it, and search engines are asked not to list it. |
 | Get a notification for new messages and things going live | **Settings** → **Turn on notifications**, then **Allow**. Do it on each phone or computer you want them on, and tap **Send a test** to check. On iPhone or iPad, add the editor to your Home Screen first (Share → Add to Home Screen) and turn them on from that icon. A new phone starts without them: until they're on, the start screen reminds you, with a button to Settings. Tap **Not on this device** to stop the reminder on a phone or computer you don't want them on. |
 | Undo a delete | **Recently deleted** → **Restore**. Anything deleted in the last 90 days comes back just as it was. |
 | See how many people visit | **Visitors**. Page views for the last 7 days, 30 days or 12 months, which pages are popular, where visitors came from, and any addresses people tried that aren't on the site. |

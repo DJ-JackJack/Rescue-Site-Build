@@ -845,3 +845,109 @@ img.gart{object-fit:contain}
 .gconfetti{position:absolute;inset:0;pointer-events:none;z-index:3}
 .gsparkle{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:3rem;pointer-events:none;z-index:3}
 @media (prefers-reduced-motion:reduce){.gbone,.gdice{animation:none}}
+
+/* ---------- A Place for the Lost: a scrapbook, softer than the rest of the site on purpose ----------
+   Pastel paper, washi tape and photo corners. The site's own violet only shows as a muted accent. */
+body.lost{--lp-paper:#FFFDF8;--lp-page:#FBF6EE;--lp-ink:#4A4458;--lp-ink2:#6E6780;--lp-blush:#F6DCE4;--lp-mint:#D7EEDF;
+  --lp-butter:#FAEFC8;--lp-sky:#D9E8F5;--lp-lilac:#E7E1F4;--lp-accent:#9EA3D6;--lp-accent-ink:#5E64A8}
+body.lost main{background-color:var(--lp-page);
+  background-image:radial-gradient(rgba(110,103,128,.07) 1px,transparent 1.2px),radial-gradient(rgba(110,103,128,.05) 1px,transparent 1.2px);
+  background-size:22px 22px,31px 31px;background-position:0 0,11px 15px;color:var(--lp-ink)}
+body.lost .lede,body.lost .small{color:var(--lp-ink2)}
+body.lost .h2,body.lost h1{color:var(--lp-ink)}
+body.lost .eyebrow{color:var(--lp-accent-ink)}
+body.lost .phead.lost-head{background:linear-gradient(180deg,var(--lp-lilac) 0%,var(--lp-blush) 100%);position:relative;
+  border-bottom:10px solid transparent;border-image:repeating-linear-gradient(90deg,var(--lp-paper) 0 14px,transparent 14px 22px) 10}
+body.lost .phead .lede{color:var(--lp-ink2)}
+body.lost .jump a{color:var(--lp-accent-ink);background:var(--lp-paper);box-shadow:0 2px 0 rgba(74,68,88,.08),0 6px 14px -8px rgba(74,68,88,.4)}
+body.lost .btn.royal{background:var(--lp-accent-ink);color:#fff}
+body.lost .btn.royal:hover{background:#4E5394}
+body.lost .form input,body.lost .form textarea{border-color:#C9C3D9;background:#fff}
+body.lost .form input:focus,body.lost .form textarea:focus{outline:3px solid var(--lp-accent);outline-offset:1px}
+body.lost .form label.tick input{accent-color:var(--lp-accent-ink)}
+body.lost .formmsg.is-ok{color:var(--lp-accent-ink)}
+
+/* the top: her words on a note, pinned beside the channel's own */
+.lost-top{display:grid;gap:30px;align-items:start}
+@media (min-width:860px){.lost-top{grid-template-columns:minmax(260px,340px) 1fr}}
+.lost-intro{position:relative;background:var(--lp-butter);padding:28px 24px 22px;border-radius:3px 3px 18px 3px;transform:rotate(-1.2deg);
+  box-shadow:0 1px 1px rgba(74,68,88,.08),0 14px 24px -14px rgba(74,68,88,.45);font-size:1.08rem;line-height:1.6}
+.lost-intro p{margin:0 0 .8em}
+.lost-intro p:last-child{margin-bottom:0}
+.lost-intro::before{content:"";position:absolute;top:-11px;left:50%;width:110px;height:24px;transform:translateX(-50%) rotate(2deg);
+  background:repeating-linear-gradient(45deg,rgba(158,163,214,.55) 0 8px,rgba(158,163,214,.35) 8px 16px);border-radius:2px}
+.lost-ours{padding-top:40px}
+
+/* the cards: polaroids with tape and corners, a little crooked, like they were stuck in by hand */
+.lost-cards{list-style:none;margin:22px 0 0;padding:0;display:grid;gap:30px 24px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.lost-cards-ours{margin-top:0}
+.lost-card{position:relative;background:var(--lp-paper);padding:12px 12px 16px;border-radius:4px;display:flex;flex-direction:column;gap:8px;
+  box-shadow:0 1px 2px rgba(74,68,88,.1),0 16px 26px -16px rgba(74,68,88,.5);transform:rotate(var(--tilt,-.8deg));transition:transform .25s}
+.lost-card:nth-child(3n+2){--tilt:.9deg}
+.lost-card:nth-child(3n+3){--tilt:-.3deg}
+.lost-card:hover,.lost-card:focus-within{transform:rotate(0)}
+.lost-card::before{content:"";position:absolute;top:-10px;left:50%;width:84px;height:22px;transform:translateX(-50%) rotate(-3deg);z-index:2;
+  background:var(--tape,rgba(246,220,228,.85));border-left:1px dashed rgba(255,255,255,.7);border-right:1px dashed rgba(255,255,255,.7)}
+.lost-card:nth-child(4n+2)::before{--tape:rgba(215,238,223,.9)}
+.lost-card:nth-child(4n+3)::before{--tape:rgba(217,232,245,.9)}
+.lost-card:nth-child(4n+4)::before{--tape:rgba(250,239,200,.95)}
+.lost-photo{position:relative;margin:0;background:#F3EEE6;border-radius:2px}
+.lost-photo img{display:block;width:100%;height:auto;max-height:340px;object-fit:contain;border-radius:2px}
+.lost-photo::before,.lost-photo::after{content:"";position:absolute;width:24px;height:24px;z-index:1;pointer-events:none}
+.lost-photo::before{top:-3px;left:-3px;background:linear-gradient(135deg,var(--lp-accent) 0 48%,transparent 50%);opacity:.65}
+.lost-photo::after{bottom:-3px;right:-3px;background:linear-gradient(-45deg,var(--lp-accent) 0 48%,transparent 50%);opacity:.65}
+.lost-name{font:700 1.3rem var(--f-disp);color:var(--lp-ink);margin:6px 2px 0;text-align:center}
+.lost-story{margin:0 2px;color:var(--lp-ink2);font-size:.95rem;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.lost-open{margin-top:auto;align-self:center;border:0;background:transparent;color:var(--lp-accent-ink);font:800 .9rem var(--f-body);
+  text-decoration:underline;text-underline-offset:3px;padding:10px 8px;min-height:44px;cursor:pointer}
+.lost-open:hover{color:#4E5394}
+.lost-empty{margin-top:18px;background:var(--lp-paper);border:2px dashed #DCD5E8;border-radius:14px;padding:18px 20px;color:var(--lp-ink2);max-width:60ch}
+
+/* the form, on a sheet of paper */
+.lost-paper{background:var(--lp-paper);border-radius:6px;position:relative;
+  background-image:repeating-linear-gradient(180deg,transparent 0 31px,rgba(158,163,214,.16) 31px 32px);
+  box-shadow:0 1px 2px rgba(74,68,88,.1),0 18px 30px -18px rgba(74,68,88,.5);max-width:720px}
+.lost-paper::before{content:"";position:absolute;top:-10px;right:28px;width:96px;height:22px;transform:rotate(4deg);background:rgba(215,238,223,.9)}
+
+/* grief support: set apart, on its own soft card */
+.lost-help-box{background:var(--lp-mint);border-radius:22px;padding:28px 24px;box-shadow:0 14px 26px -18px rgba(74,68,88,.45)}
+.lost-help-box .h2{font-size:clamp(1.4rem,4vw,2rem)}
+.lost-links{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.lost-link{background:var(--lp-paper);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.lost-link b a{color:var(--lp-accent-ink)}
+.lost-link small{color:var(--lp-ink2);font-weight:700;font-size:.85rem}
+.lost-link p{margin:4px 0 0;font-size:.92rem;color:var(--lp-ink2)}
+.lost-phone{font-weight:800;color:var(--lp-ink);font-size:1.02rem;width:fit-content}
+a.lost-phone{text-decoration:none;border-bottom:2px solid var(--lp-accent)}
+.lost-more{margin-top:18px}
+.lost-more a{color:var(--lp-accent-ink);font-weight:800}
+
+/* books for children */
+.lost-booklist{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.lost-book{display:flex;gap:14px;align-items:flex-start;background:var(--lp-paper);border-radius:6px;padding:14px;box-shadow:0 12px 22px -16px rgba(74,68,88,.45)}
+.lost-book img{width:84px;height:auto;flex:none;border-radius:3px;box-shadow:0 4px 10px -4px rgba(74,68,88,.5)}
+.lost-book-blank{width:84px;height:110px;flex:none;display:grid;place-items:center;font-size:2rem;background:var(--lp-sky);border-radius:3px}
+.lost-book b{display:block;font-size:1.02rem}
+.lost-book small{display:block;color:var(--lp-ink2);font-weight:700}
+.lost-book p{margin:6px 0 0;font-size:.92rem;color:var(--lp-ink2)}
+.lost-book a{display:inline-block;margin-top:6px;color:var(--lp-accent-ink);font-weight:800;font-size:.9rem}
+
+/* one animal, opened: their whole story, the words people left, and a place to leave some */
+dialog.lost-dlg{border:0;border-radius:10px;padding:0;max-width:min(560px,calc(100vw - 24px));width:100%;max-height:calc(100vh - 24px);
+  max-height:calc(100dvh - 24px);background:var(--lp-paper);color:var(--lp-ink);box-shadow:0 30px 80px -20px rgba(74,68,88,.6)}
+dialog.lost-dlg[open]{display:flex;flex-direction:column}
+dialog.lost-dlg::backdrop{background:rgba(74,68,88,.5)}
+.lost-dlg-body{padding:28px 22px 22px;overflow-y:auto;overscroll-behavior:contain}
+.lost-dlg .lost-photo{max-width:360px;margin:0 auto}
+.lost-dlg .lost-photo img{max-height:46vh}
+.lost-dlg h2{font:700 1.6rem var(--f-disp);text-align:center;margin:16px 0 10px;color:var(--lp-ink)}
+.lost-full p{margin:0 0 .8em}
+.lost-dlg .jsub{color:var(--lp-accent-ink);margin-top:20px}
+.lost-dlg .jclose{z-index:3}
+.lost-words{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.lost-words li{background:var(--lp-lilac);border-radius:4px 14px 14px 14px;padding:10px 14px}
+.lost-words p{margin:0}
+.lost-words small{display:block;margin-top:4px;font-weight:800;color:var(--lp-ink2)}
+.lost-say{margin-top:6px}
+@media (prefers-reduced-motion:reduce){.lost-card{transition:none}}
+.lost-name,.lost-story,.lost-dlg h2,.lost-full,.lost-words,.lost-link,.lost-book div{overflow-wrap:anywhere}

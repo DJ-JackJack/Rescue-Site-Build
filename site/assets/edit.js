@@ -194,7 +194,7 @@ async function allPhotoFiles() {
 async function tidyPhotos(files) {
   const used = new Set(), note = u => { u = u?.url ?? u; if (typeof u === "string" && u.startsWith(PHOTOS)) used.add(decodeURIComponent(u.slice(PHOTOS.length).split("?")[0])); };
   const [rows, many, deleted] = await Promise.all([
-    Promise.all(["animals", "goals", "collabs", "places", "videos", "articles", "fanart", "match_pairs", "game_art", "page_sections"].map(t => api.list(t, "select=photo_url&photo_url=not.is.null"))),
+    Promise.all(["animals", "goals", "collabs", "places", "videos", "articles", "fanart", "match_pairs", "game_art", "page_sections", "memorials", "memorial_links"].map(t => api.list(t, "select=photo_url&photo_url=not.is.null"))),
     Promise.all(["adventures", "page_photos", "articles"].map(t => api.list(t, "select=photos"))),
     api.list("content_history", "select=data&op=eq.delete&restored_at=is.null"),
   ]);
@@ -986,6 +986,55 @@ const SECTIONS = {
       SHOW, { ...SORT, help: "When there are a few sections in the same place, lower numbers show first." },
     ],
   },
+  memorials: {
+    table: "memorials", title: "A Place for the Lost", short: "Memorial wall", one: "memorial", icon: "🕯️", canAdd: true,
+    find: "the memorials",
+    intro: "The memorial wall on A Place for the Lost. Your own animals sit at the top of the page, beside your words; the ones visitors send go on the wall below, but only once you approve them. The page isn't in the menu yet, so only people with its link can find it.",
+    query: "select=*&order=ours.desc,sort.asc,created_at.desc",
+    reorder: { group: r => (r.ours ? "ours" : "wall") },
+    // memorials sent through the page's form, waiting for you, above what's on the wall
+    load: () => api.list("memorial_submissions", "select=id,image_path,name,held,created_at&order=created_at.asc"),
+    above: (rows, waiting) => memorialsWaiting(waiting),
+    ready: () => inboxThumbs(),
+    listHeading: "On the page",
+    titleOf: r => r.name,
+    row: r => ({ title: r.name, emoji: "🕯️", photo: r.photo_url, sub: r.ours ? "One of ours, at the top" : "On the wall", flags: [!r.published && "Hidden"] }),
+    fields: [
+      { name: "ours", type: "toggle", label: "One of ours", dflt: true,
+        help: "Ours sit at the top of the page, beside your words. Turn this off for one a visitor sent, so it goes on the wall." },
+      { name: "photo_url", type: "photo", label: "Photo", folder: "memorials", required: true,
+        help: "Never photos of a home or yard, or anything showing where someone lives." },
+      { name: "photo_alt", type: "text", label: "What's in the photo", required: true, max: 300,
+        help: "A few words for people who can't see it, like “Biscuit asleep in a sunny spot”." },
+      { name: "name", type: "text", label: "Their name", required: true, max: 80 },
+      { name: "story", type: "textarea", rows: 6, max: 3000, label: "Their story",
+        help: "For your own, a short line is plenty. Leave a blank line between paragraphs. The card shows the start of it, and “Read more” shows the rest." },
+      SHOW, { ...SORT, help: "Lower numbers show first; the ↑ ↓ arrows on the list set this for you. Ones with the same number show newest first." },
+    ],
+  },
+  lostlinks: {
+    table: "memorial_links", title: "Grief links and books", one: "link or book", icon: "📚", canAdd: true,
+    intro: "The grief support links and the books for children on A Place for the Lost. Only the ones with “Show on the site” turned on are on the page. The links that came with the page start hidden, for you to pick from; each was checked on December 24, 2026. The books section only shows once there's a book in it.",
+    query: "select=*&order=kind.desc,sort.asc,created_at.asc",
+    reorder: { group: r => r.kind },
+    titleOf: r => r.title,
+    row: r => ({ title: r.title, emoji: r.kind === "book" ? "📖" : "💚", photo: r.photo_url, sub: [r.kind === "book" ? "Book for children" : "Grief support", r.by].filter(Boolean).join(" · "), flags: [!r.published && "Hidden"] }),
+    fields: [
+      { name: "kind", type: "choice", label: "What is it?", options: [["grief", "Grief support"], ["book", "A book for children"]], dflt: "grief" },
+      { name: "title", type: "text", label: "Its name, or the book's title", required: true, max: 200 },
+      { name: "by", type: "text", label: "Who runs it, or who wrote it", max: 200, help: "Optional. Like “Tufts Cummings School of Veterinary Medicine”, or the author's name." },
+      { name: "url", type: "url", label: "Link", help: "Optional. For a book, a page about it, like the publisher's or the library's.",
+        check: [/^https:\/\//, "Links need to start with https://"] },
+      { name: "phone", type: "text", label: "Phone number", max: 80, when: v => v.kind !== "book",
+        help: "Optional. Just the number, like 508-839-7966, so it can be tapped to call. Put the hours in the note." },
+      { name: "note", type: "textarea", rows: 3, max: 400, label: "A short note", help: "Optional. Like when to call, or who the book is good for." },
+      { name: "photo_url", type: "photo", label: "The book's cover", folder: "memorial-books", when: v => v.kind === "book",
+        help: "Optional. Only a cover you're allowed to show, like one the publisher offers for this. Without one, a little book picture shows instead." },
+      { name: "photo_alt", type: "text", label: "What's on the cover", max: 300, when: v => v.kind === "book" && !!v.photo_url,
+        help: "A few words for people who can't see it." },
+      SHOW, { ...SORT, help: "Lower numbers show first; the ↑ ↓ arrows on the list set this for you." },
+    ],
+  },
 };
 for (const S of Object.values(SECTIONS)) S.fields.splice(S.fields.indexOf(SHOW) + 1, 0, LIVE);
 
@@ -1019,6 +1068,8 @@ async function route() {
     if (sec === "montage") return await showMontage();
     if (sec === "fanart-review") return await showFanartReview(id);
     if (sec === "gamephoto") return await showGamePhoto(id);
+    if (sec === "memorial-review") return await showMemorialReview(id);
+    if (sec === "lostwords") return await showLostWords(id || "new");
     if (!SECTIONS[sec]) return go("#/");
     return id ? await showForm(sec, id, params) : await showList(sec);
   } catch (e) {
@@ -1066,7 +1117,7 @@ function showNotEditor() {
 
 async function showHome() {
   const now = encodeURIComponent(new Date().toISOString());
-  const [msgs, animals, goals, progs, help, events, week, videos, places, collabs, fosters, advs, pics, posts, coming, fanart, fanWaiting, supporters, gameWaiting, secs, broken, vidWaiting] = await Promise.all([
+  const [msgs, animals, goals, progs, help, events, week, videos, places, collabs, fosters, advs, pics, posts, coming, fanart, fanWaiting, supporters, gameWaiting, secs, broken, vidWaiting, memWaiting, lostWords, memorials, lostLinks] = await Promise.all([
     api.list("messages", "select=id&handled=is.false"),
     api.list("animals", "select=id,name,status,published,checked_on"),
     api.list("goals", "select=id,title,status,published,figures_updated_at,bars:goal_bars(id)"),
@@ -1089,6 +1140,10 @@ async function showHome() {
     api.list("page_sections", "select=id,page,spot,heading,published"),
     db("POST", "rpc/broken_links", {}).catch(e => { if (e instanceof SignedOut) throw e; return []; }),
     api.list("video_submissions", "select=id&handled=is.false"),
+    api.list("memorial_submissions", "select=id,held"),
+    api.list("memorial_comments", "select=id&approved=is.false&held=is.false"),
+    api.list("memorials", "select=id"),
+    api.list("memorial_links", "select=id,published"),
   ]);
   const soon = coming.flat().length;
   const todo = [];
@@ -1097,6 +1152,11 @@ async function showHome() {
     <div class="btns"><a class="btn royal sm" href="#/fanart">Look at ${fanWaiting.length === 1 ? "it" : "them"}</a></div></li>`);
   if (vidWaiting.length) todo.push(`<li><b>${plural(vidWaiting.length, "video")} sent for reactions</b><small>From the Send a Video page. Only editors can see them.</small>
     <div class="btns"><a class="btn royal sm" href="#/reactions">Look at ${vidWaiting.length === 1 ? "it" : "them"}</a></div></li>`);
+  const memNew = memWaiting.filter(m => !m.held).length;
+  if (memNew) todo.push(`<li><b>${plural(memNew, "memorial")} waiting for you</b><small>Sent on A Place for the Lost. Nothing shows until you approve it.</small>
+    <div class="btns"><a class="btn royal sm" href="#/memorials">Look at ${memNew === 1 ? "it" : "them"}</a></div></li>`);
+  if (lostWords.length) todo.push(`<li><b>${plural(lostWords.length, "memorial comment")} waiting for you</b><small>Left for the animals on A Place for the Lost. Nothing shows until you approve it.</small>
+    <div class="btns"><a class="btn royal sm" href="#/lostwords">Read ${lostWords.length === 1 ? "it" : "them"}</a></div></li>`);
   if (gameWaiting.length) todo.push(`<li><b>${plural(gameWaiting.length, "photo")} sent for the games</b><small>From the Send a Photo page. None of them show on the site.</small>
     <div class="btns"><a class="btn royal sm" href="#/pairs">Look at ${gameWaiting.length === 1 ? "it" : "them"}</a></div></li>`);
   for (const a of animals.filter(a => a.status === "looking" && a.published && stale(a.checked_on, 21)).sort((x, y) => (x.checked_on || "").localeCompare(y.checked_on || ""))) {
@@ -1151,6 +1211,8 @@ async function showHome() {
     visitors: week ? plural(week.days.reduce((a, d) => a + d[1], 0), "view") + " this week" : "",
     fanart: fanWaiting.length ? `${fanWaiting.length} waiting` : plural(fanart.length, "piece"), supporters: plural(supporters.length, "name"),
     pairs: gameWaiting.length ? `${plural(gameWaiting.length, "photo")} sent` : "",
+    memorials: memNew ? `${memNew} waiting` : plural(memorials.length, "memorial"), lostwords: lostWords.length ? `${lostWords.length} waiting` : "None waiting",
+    lostlinks: `${lostLinks.filter(l => l.published).length} of ${lostLinks.length} showing`,
   };
   badge(msgs.length);
   recheckSub();
@@ -1175,9 +1237,10 @@ const GROUPS = [
   ["Animal Guardian Alliance games", "The games on the Alliance page", ["situations", "scenarios", "questions", "gameart", "checks", "pairs"]],
   ["Every page", "The words, photos and sections on any page", ["text", "photos", "sections"]],
   ["Help pages", "Help keeping your pet, Caring for Yourself and Wildlife", ["help"]],
+  ["A Place for the Lost", "The memorial wall page (only people with its link can find it for now)", ["memorials", "lostwords", "lostlinks"]],
   ["Inbox and settings", "Behind the scenes", ["messages", "reactions", "visitors", "deleted", "settings"]],
 ];
-const SCREENS = { montage: ["🎞️", "Day-out montage"], messages: ["✉️", "Messages"], reactions: ["🎥", "Reaction videos"], scheduled: ["⏰", "Scheduled"], text: ["✏️", "Wording"], visitors: ["📈", "Visitors"], deleted: ["🗑️", "Recently deleted"], settings: ["⚙️", "Settings"] };
+const SCREENS = { montage: ["🎞️", "Day-out montage"], messages: ["✉️", "Messages"], reactions: ["🎥", "Reaction videos"], lostwords: ["💬", "Memorial comments"], scheduled: ["⏰", "Scheduled"], text: ["✏️", "Wording"], visitors: ["📈", "Visitors"], deleted: ["🗑️", "Recently deleted"], settings: ["⚙️", "Settings"] };
 const tileOf = k => SCREENS[k] || [SECTIONS[k].icon, SECTIONS[k].short || SECTIONS[k].title];
 
 // Photos: the pages, each opening on the site with its photo buttons showing (?edit=photos), then the spots still
@@ -1253,7 +1316,7 @@ async function showList(key) {
     ${S.above ? S.above(rows, extra) : ""}
     ${S.listHeading ? `<h2 class="sub">${h(S.listHeading)}</h2>` : ""}
     ${S.filters ? `<div class="fchips" role="group" aria-label="Show">${S.filters.map(([v, l]) => `<button type="button" data-filter="${h(v)}" aria-pressed="${v === filter}">${h(l)}</button>`).join("")}</div>` : ""}
-    ${rows.length > 4 ? `<label class="sr" for="find">Search</label><input class="search" id="find" type="search" placeholder="Search ${h(S.title.toLowerCase())}" autocomplete="off">` : ""}
+    ${rows.length > 4 ? `<label class="sr" for="find">Search</label><input class="search" id="find" type="search" placeholder="Search ${h(S.find || S.title.toLowerCase())}" autocomplete="off">` : ""}
     ${sorts && rows.length > 1 ? `<div class="sortby" role="group" aria-label="Order"><span>Order:</span>${sorts.map(([v, l]) => `<button type="button" data-sort="${h(v)}" aria-pressed="${v === sort}">${h(l)}</button>`).join("")}</div>` : ""}
     ${rows.length ? `<ul class="rows">${listHTML()}</ul>` : `<p class="allgood">${S.above && !S.canAdd ? "Nothing yet." : `Nothing here yet. Tap “Add ${h(S.one)}” to start.`}</p>`}
     <p class="small none" hidden>No matches.</p>`);
@@ -1441,6 +1504,117 @@ async function showFanartReview(id) {
       busy(false, err.message);
     }
   });
+}
+
+/* ---------- A Place for the Lost: memorials and comments visitors send ----------
+   A memorial waits in memorial_submissions (the pet's name, their story and any email) and the private memorial-inbox
+   bucket (the photo) until it's approved, held or rejected here. Approving redraws the photo into the site's photos,
+   adds it to the wall with the name, story and description given here, then deletes the submission, its photo and
+   any email. Hold keeps it here, off the start screen's list. Rejecting deletes it straight away and sends nothing.
+   Comments wait in memorial_comments, unseen, until they're approved the same way. */
+const MEM_INBOX = "memorial-inbox";
+const memorialsWaiting = list => {
+  if (!list?.length) return "";
+  const item = s => `<li><a class="fa-thumb" href="#/memorial-review/${h(s.id)}" aria-hidden="true" tabindex="-1"><img data-inbox="${h(s.image_path)}" data-bucket="${MEM_INBOX}" alt=""></a>
+    <span><b>${h(s.name)}</b><small>${s.held ? "On hold · " : ""}Sent ${h(when(s.created_at))}</small></span>
+    <div class="btns"><a class="btn royal sm" href="#/memorial-review/${h(s.id)}">Look at it</a></div></li>`;
+  const fresh = list.filter(s => !s.held), held = list.filter(s => s.held);
+  return `${fresh.length ? `<h2 class="sub">Waiting for you <small>${fresh.length}</small></h2>
+    <p class="small">Sent through the page's form. None of these are on the page until you approve them.</p>
+    <ul class="todo fa-wait">${fresh.map(item).join("")}</ul>` : ""}
+    ${held.length ? `<h2 class="sub">On hold <small>${held.length}</small></h2><ul class="todo fa-wait">${held.map(item).join("")}</ul>` : ""}
+    <p class="small"><a href="#/lostwords">Comments people left for the animals ›</a></p>`;
+};
+async function showMemorialReview(id) {
+  const [s] = await api.list("memorial_submissions", `select=*&id=eq.${encodeURIComponent(id || "")}`);
+  if (!s) {
+    render(`<a class="back" href="#/memorials">‹ A Place for the Lost</a><h1>Not found</h1><p class="note">That one wasn't found. It may have been approved or rejected already.</p>`);
+    return;
+  }
+  const art = await inboxArt(s.image_path, MEM_INBOX), mail = s.email ? encodeURIComponent(s.email).replace(/%40/g, "@") : "";
+  const fields = SECTIONS.memorials.fields.filter(f => ["photo_alt", "name", "story"].includes(f.name)).map(f => (f.name === "story" ? { ...f, required: true, help: "Leave a blank line between paragraphs. The card shows the start of it, and “Read more” shows the rest." } : f));
+  render(`<a class="back" href="#/memorials">‹ A Place for the Lost</a>
+    <h1>${h(s.name)}</h1>
+    <p class="small">Sent ${h(when(s.created_at))}${s.held ? " · On hold" : ""}</p>
+    <figure class="fa-big"><img src="${h(URL.createObjectURL(art))}" alt="The photo they sent"></figure>
+    <dl class="mdet"><dt>Email</dt><dd>${s.email ? h(s.email) : "None. They chose to stay anonymous."}</dd></dl>
+    <p class="small">When they sent it, they said it was their pet (or the family said it's OK), that it's OK to show the photo, name and story on this page, and that they're 13 or older or a parent or guardian.</p>
+    ${s.email ? `<div class="btns"><a class="btn ghost sm" href="mailto:${h(mail)}?subject=${encodeURIComponent("Your memorial on A Place for the Lost")}">Ask them a question</a></div>` : ""}
+    <form class="form eform" id="mem-review" novalidate>
+      <h2 class="sub">Approve it</h2>
+      <p class="small">It goes on the wall straight away, as it reads below. You can tidy it first: take out a last name, an address or anything that shows where someone lives. Their email is never shown.</p>
+      ${fields.map(f => fieldHTML(f, s[f.name], { vals: s })).join("")}
+      <div class="btns"><button class="btn royal" type="submit">Approve and put it on the wall</button>
+        <button class="btn ghost" type="button" data-mem="hold">${s.held ? "Take it off hold" : "Hold for now"}</button>
+        <button class="btn ghost" type="button" data-mem="reject">Reject</button></div>
+      <p class="small">Hold keeps it here, off the start screen's list, until you decide. Rejecting deletes it, and nothing is ever sent to them.</p>
+      <p class="formmsg" role="status" aria-live="polite"></p>
+    </form>`);
+  const form = $("#mem-review", app), out = $(".formmsg", form), btns = $$("button", form);
+  const busy = (on, text = "") => { btns.forEach(b => { b.disabled = on; }); out.textContent = text; };
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const v = readForm(form, fields), bad = validate(form, fields, v);
+    if (bad) { out.textContent = "Please fix the highlighted fields."; $("input,textarea", bad)?.focus(); return; }
+    busy(true, "Approving…");
+    let added = false;
+    try {
+      const { url, w, h: tall } = await upload(art, "memorials", v.name); // redrawn again here, so only the picture goes public
+      await api.add("memorials", { ...v, photo_url: url, w, h: tall, ours: false, published: true });
+      added = true;
+      await clearInbox(s.image_path, MEM_INBOX);
+      await api.drop("memorial_submissions", s.id);
+      toast("Approved ✓ It's on the wall.");
+      go("#/memorials");
+    } catch (err) {
+      if (err instanceof SignedOut) return route();
+      busy(false, added ? `It's on the wall, but the copy they sent wasn't cleared out: ${err.message} Tap Reject to finish clearing it (it stays on the wall).` : err.message);
+      if (added) $("[type=submit]", form).disabled = true;
+    }
+  });
+  $('[data-mem="hold"]', form).addEventListener("click", async () => {
+    busy(true, "Saving…");
+    try {
+      await api.save("memorial_submissions", s.id, { held: !s.held });
+      toast(s.held ? "Taken off hold" : "On hold. It stays here until you decide.");
+      go("#/memorials");
+    } catch (err) { if (err instanceof SignedOut) return route(); busy(false, err.message); }
+  });
+  $('[data-mem="reject"]', form).addEventListener("click", async () => {
+    if (!confirm("Reject this memorial?\n\nIt's deleted for good, with any email they gave. Nothing is sent to them. (If you've just approved it, it stays on the wall.)")) return;
+    busy(true, "Deleting…");
+    try {
+      await clearInbox(s.image_path, MEM_INBOX);
+      await api.drop("memorial_submissions", s.id);
+      toast("Rejected. Nothing was sent to them.");
+      go("#/memorials");
+    } catch (err) { if (err instanceof SignedOut) return route(); busy(false, err.message); }
+  });
+}
+// Comments left for the animals on the wall: new ones, ones on hold, and ones showing on the page.
+async function showLostWords(view) {
+  const [rows, mems] = await Promise.all([
+    api.list("memorial_comments", "select=*&order=created_at.desc&limit=500"),
+    api.list("memorials", "select=id,name"),
+  ]);
+  const nameOf = id => mems.find(m => m.id === id)?.name || "An animal no longer on the page";
+  const isNew = c => !c.approved && !c.held, isHeld = c => !c.approved && c.held;
+  const list = rows.filter(view === "held" ? isHeld : view === "shown" ? c => c.approved : isNew);
+  const tabs = [["new", `New (${rows.filter(isNew).length})`], ["held", "On hold"], ["shown", "On the page"]];
+  render(`<a class="back" href="#/memorials">‹ A Place for the Lost</a><h1>Memorial comments</h1>
+    <p class="lede">Comments people left for the animals on A Place for the Lost. Nothing shows on the page until you approve it, and rejecting one sends nothing to anyone.</p>
+    <div class="fchips" role="group" aria-label="Show">${tabs.map(([v, l]) => `<a href="#/lostwords/${v}" aria-current="${v === view}">${h(l)}</a>`).join("")}</div>
+    ${list.length ? `<ul class="msgs">${list.map(c => `<li class="msg${c.approved ? " done" : ""}">
+        <div class="mtop"><span class="chip c-topic">Comment</span><time datetime="${h(c.created_at)}">${h(when(c.created_at))}</time></div>
+        <h2>For ${h(nameOf(c.memorial_id))}</h2>
+        <p class="memail">From ${h(c.name || "someone who didn't give a name")}</p>
+        <p class="mbody">${h(c.body)}</p>
+        ${c.approved && c.approved_at ? `<p class="small">On the page since ${h(niceDay(c.approved_at))}.</p>` : ""}
+        <div class="btns">${c.approved ? `<button class="linkbtn" type="button" data-act="lw-remove" data-id="${h(c.id)}">Take it off the page</button>`
+          : `<button class="btn royal sm" type="button" data-act="lw-ok" data-id="${h(c.id)}">Approve</button>
+          <button class="btn ghost sm" type="button" data-act="${c.held ? "lw-unhold" : "lw-hold"}" data-id="${h(c.id)}">${c.held ? "Take off hold" : "Hold"}</button>
+          <button class="linkbtn" type="button" data-act="lw-reject" data-id="${h(c.id)}">Reject</button>`}</div></li>`).join("")}</ul>`
+      : `<p class="allgood">${view === "new" ? "No new comments ✓" : "Nothing here."}</p>`}`);
 }
 
 /* ---------- forms ---------- */
@@ -2267,6 +2441,7 @@ const KIND = {
   foster_programs: ["Foster program", r => r.program_name || r.shelter_name], adventures: ["Day out", r => r.title],
   videos: ["Day-out video", r => r.title], places: ["Dog-friendly place", r => r.name], page_photos: ["Photo on a page", r => SECTIONS.photos.titleOf(r)], page_sections: ["Section on a page", r => r.heading],
   help_resources: ["Help listing", r => r.name], articles: ["Twin Squawk post", r => r.title], fanart: ["Fan art", r => r.title || `By ${r.credit}`], supporters: ["Supporter", r => r.name],
+  memorials: ["Memorial", r => r.name], memorial_links: ["Grief link or book", r => r.title],
   game_situations: ["Go on Green situation", r => r.situation], match_pairs: ["Matching pair", r => r.title], game_questions: ["Game question", r => r.question], game_scenarios: ["What Would You Do? scenario", r => r.scenario], checked_by: ["Checked by credit", r => r.name], game_art: ["Game picture", r => r.photo_alt || r.kind], messages: ["Message", r => (r.name ? `From ${r.name}` : `From ${r.email}`)],
 };
 async function showDeleted() {
@@ -2347,7 +2522,7 @@ async function showVisitors(range) {
 /* ---------- one-tap actions ---------- */
 app.addEventListener("click", async e => {
   const b = e.target.closest("[data-act]");
-  if (!b || !["checked", "adopted", "live-now", "msg-done", "msg-undo", "msg-delete", "restore", "forget", "nocount", "clear-counts", "push-on", "push-off", "push-test", "push-nag-off", "w-clear", "link-ok", "vid-done", "vid-undo", "vid-delete", "signout"].includes(b.dataset.act)) return;
+  if (!b || !["checked", "adopted", "live-now", "msg-done", "msg-undo", "msg-delete", "restore", "forget", "nocount", "clear-counts", "push-on", "push-off", "push-test", "push-nag-off", "w-clear", "link-ok", "vid-done", "vid-undo", "vid-delete", "lw-ok", "lw-hold", "lw-unhold", "lw-reject", "lw-remove", "signout"].includes(b.dataset.act)) return;
   const id = b.dataset.id;
   try {
     switch (b.dataset.act) {
@@ -2364,6 +2539,15 @@ app.addEventListener("click", async e => {
       case "vid-delete":
         if (!confirm("Delete this video for good?\n\nIt can't be brought back.")) return;
         await api.drop("video_submissions", id); toast("Deleted"); break;
+      case "lw-ok": await api.save("memorial_comments", id, { approved: true, approved_at: new Date().toISOString(), held: false }); toast("Approved ✓ It's on the page."); break;
+      case "lw-hold": await api.save("memorial_comments", id, { held: true }); toast("On hold"); break;
+      case "lw-unhold": await api.save("memorial_comments", id, { held: false }); toast("Taken off hold"); break;
+      case "lw-reject":
+        if (!confirm("Reject this comment?\n\nIt's deleted for good. Nothing is sent to anyone.")) return;
+        await api.drop("memorial_comments", id); toast("Rejected"); break;
+      case "lw-remove":
+        if (!confirm("Take this comment off the page?\n\nIt's deleted for good.")) return;
+        await api.drop("memorial_comments", id); toast("Taken off the page"); break;
       case "msg-delete":
         if (!confirm("Delete this message?\n\nYou can bring it back from Recently deleted for 90 days.")) return;
         await api.drop("messages", id); toast("Deleted"); break;

@@ -822,6 +822,93 @@ for (const [why, body, says] of [["too many", "slow down", /a lot of videos/], [
   await ctx.close();
 }
 
+// ---------- A Place for the Lost: the memorial wall ----------
+{
+  const { ctx, p, sb } = await open("a-place-for-the-lost/");
+  await clean(p, "a place for the lost");
+  const sitemap = fs.readFileSync(new URL("../_site/sitemap.xml", import.meta.url), "utf8");
+  ok((await p.locator('meta[name="robots"][content*="noindex"]').count()) === 1 && !/a-place-for-the-lost/.test(sitemap) && !(await p.locator('a[href*="a-place-for-the-lost"]').count()),
+    "the page is kept out of search engines, the sitemap and the menu: only its link finds it");
+  const names = sel => p.$$eval(sel + " .lost-name", hs => hs.map(x => x.textContent));
+  const ours = await names("[data-lost-ours]"), wall = await names("[data-lost-wall]");
+  ok(ours.length === 2 && ours[0] === "Old Blue" + XSS && ours[1] === "Pickles", "ours sit at the top, in her order, the names as plain text: " + ours.join(" | "));
+  ok(wall.join("|") === "Biscuit Two|Mittens", "the wall shows the approved ones, newest first, without hidden ones or a photo that isn't a real link: " + wall.join(" | "));
+  ok(await p.locator("[data-lost-ours]").evaluate(el => el.getBoundingClientRect().top) < await p.locator("[data-lost-wall]").evaluate(el => el.getBoundingClientRect().top), "ours come above everything visitors sent");
+  ok(/open-intake shelters/.test(await text(p, ".lost-intro")), "her words sit beside ours");
+  ok(await p.locator("[data-lost-empty]").isHidden(), "the wall isn't called empty when it has someone on it");
+  ok(!/\d+\s*(comment|memorial|word|pet|animal|view|like|heart|visit)/i.test(await text(p, "main")) && !(await p.locator("main .count, main [data-count]").count()), "nothing on the page is counted or ranked");
+  const grief = p.locator('[data-lost-links="grief"]');
+  ok((await grief.locator("li").count()) === 1 && /Pet Loss Support Helpline<img/.test(await grief.innerText()) && !/Hidden helpline/.test(await grief.innerText()), "the grief links she's turned on, as plain text");
+  ok((await grief.locator('a[href="tel:5085550100"]').count()) === 1 && (await grief.locator('a[href="https://example.org/helpline"][target="_blank"]').count()) === 1, "a helpline's number can be tapped to call, and its link opens in a new tab");
+  ok(/Caring for Yourself/.test(await text(p, "#grief")), "and it points to Caring for Yourself for more");
+  ok(await p.locator("[data-lost-books]").isVisible() && await p.locator("[data-lost-books-link]").isVisible() && /The Goodbye Book<img/.test(await text(p, "[data-lost-books]"))
+    && !(await p.locator("[data-lost-books] a").count()), "the books section shows once there's a book, a javascript: link isn't a link");
+  // one animal, opened
+  await p.locator("[data-lost-ours] .lost-open").first().click(); await wait(p, 400);
+  const dlg = p.locator("#lost-dlg");
+  ok(await dlg.isVisible() && (await dlg.locator("h2").innerText()) === "Old Blue" + XSS && (await dlg.locator(".lost-full p").count()) === 2, "Read more opens their whole story, as plain text");
+  ok(/#m-11111111-1111-4111-8111-111111111111$/.test(p.url()), "with its own link");
+  const words = await dlg.locator(".lost-words li").allInnerTexts();
+  ok(words.length === 1 && /Run free, sweet boy\.<img/.test(words[0]) && /Jess<img/.test(words[0]), "only the words she approved show, as plain text: " + words.join(" | "));
+  const say = dlg.locator("form[data-lost-say]");
+  await say.locator('[name="body"]').fill("  Rest easy, friend.  "); await say.locator('[name="name"]').fill("Sam");
+  await say.locator('[type="submit"]').click(); await wait(p, 600);
+  const w = sb.log.find(l => l.lostword)?.lostword;
+  ok(w && w.p_memorial === "11111111-1111-4111-8111-111111111111" && w.p_body === "Rest easy, friend." && w.p_name === "Sam", "leaving a few words sends them for that animal: " + JSON.stringify(w));
+  ok(/received, and they're waiting for approval/.test(await say.locator(".formmsg").innerText()) && !(await say.locator('[name="body"]').inputValue()), "it says they're waiting for approval, with no date, and clears");
+  ok((await dlg.locator(".lost-words li").count()) === 1 && sb.D.memorial_comments.at(-1).approved === false, "and they don't show until she approves them");
+  await say.locator('[name="body"]').fill("Buy now"); await say.locator('[name="website"]').evaluate(i => { i.value = "spam"; });
+  await say.locator('[type="submit"]').click(); await wait(p, 400);
+  ok(sb.log.filter(l => l.lostword).length === 1, "a bot filling the hidden box sends nothing");
+  await dlg.locator(".jclose").click(); await wait(p, 300);
+  ok(await dlg.isHidden() && !/#m-/.test(p.url()), "closing it takes its link off the address");
+  // sending a memorial
+  const form = p.locator("form[data-lost-form]");
+  ok((await form.locator('[name="image"][required]').count()) === 1 && (await form.locator('[name="name"][required]').count()) === 1 && (await form.locator('[name="story"][required]').count()) === 1
+    && (await form.locator('[name="email"]:not([required])').count()) === 1 && (await form.locator('[type="checkbox"][required]').count()) === 2,
+    "the form asks for one photo, their name and their story; the email is optional");
+  await form.locator('[name="name"]').fill("Rusty"); await form.locator('[name="story"]').fill("He loved the beach.");
+  for (const n of ["ok", "age"]) await form.locator(`[name="${n}"]`).check();
+  await form.locator('[type="submit"]').click(); await wait(p, 400);
+  ok(await form.locator('[name="image"]').evaluate(i => !i.validity.valid) && !sb.log.some(l => l.memorial), "sending without a photo is stopped");
+  await form.locator('[name="image"]').setInputFiles(fixture("photo-with-location.jpg")); await wait(p, 1200);
+  await form.locator('[type="submit"]').click(); await wait(p, 1200);
+  const m = sb.log.find(l => l.memorial);
+  ok(m && m.memorial.name === "Rusty" && m.memorial.story === "He loved the beach." && m.memorial.email === "" && m.memorial.ok === "yes" && m.memorial.age === "yes", "it sends the photo, name and story, anonymously when no email is given");
+  ok(m && m.image.jpeg && !m.image.exif && !m.image.gps, "the photo is redrawn first: no camera or location data");
+  ok(/memorial was received, and it's waiting for approval/.test(await form.locator(".formmsg").innerText()) && (await p.locator("[data-lost-wall] .lost-card").count()) === 2,
+    "it says it's waiting for approval, and nothing goes on the wall");
+  ok(!p.errs.length && !(await pwned(p)), "a place for the lost: no errors" + errors(p));
+  await ctx.close();
+}
+{
+  // arriving on one animal's link opens them; words on hold never show
+  const { ctx, p } = await open("a-place-for-the-lost/#m-33333333-3333-4333-8333-333333333333");
+  ok(await p.locator("#lost-dlg").isVisible() && (await p.locator("#lost-dlg h2").innerText()) === "Mittens" && await p.locator("#lost-dlg .lost-words-wrap").isHidden(), "an animal's link opens their story; words on hold don't show");
+  await ctx.close();
+}
+{
+  const { ctx, p } = await open("a-place-for-the-lost/", { sb: fakeSupabase({ memorialReply: { status: 429, body: { error: "slow" } }, lostWordReply: { status: 400, body: { message: "slow down" } } }) });
+  const form = p.locator("form[data-lost-form]");
+  await form.locator('[name="name"]').fill("Rusty"); await form.locator('[name="story"]').fill("x");
+  for (const n of ["ok", "age"]) await form.locator(`[name="${n}"]`).check();
+  await form.locator('[name="image"]').setInputFiles(fixture("small.jpg")); await wait(p, 600);
+  await form.locator('[type="submit"]').click(); await wait(p, 800);
+  ok(/A lot of memorials/.test(await form.locator(".formmsg").innerText()), "too many memorials at once are told to try later");
+  await p.locator("[data-lost-wall] .lost-open").first().click(); await wait(p, 300);
+  const say = p.locator("form[data-lost-say]");
+  await say.locator('[name="body"]').fill("Hi"); await say.locator('[type="submit"]').click(); await wait(p, 600);
+  ok(/A lot of words/.test(await say.locator(".formmsg").innerText()) && await say.locator('[type="submit"]').isEnabled(), "and so are too many words at once");
+  await ctx.close();
+}
+{
+  const sb = fakeSupabase(); sb.D.memorials = []; sb.D.memorial_links = [];
+  const { ctx, p } = await open("a-place-for-the-lost/", { sb });
+  ok(await p.locator("[data-lost-empty]").isVisible() && await p.locator("[data-lost-books]").isHidden() && await p.locator("[data-lost-books-link]").isHidden(), "with nobody yet, the wall says so, and there's no books section");
+  await clean(p, "an empty place for the lost");
+  await ctx.close();
+}
+
 // ---------- wording saved on the edit page ----------
 {
   const sb = fakeSupabase();

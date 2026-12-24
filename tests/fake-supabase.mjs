@@ -14,10 +14,10 @@ export const fixture = name => new URL(`./fixtures/${name}`, import.meta.url).pa
 const iso = ms => new Date(ms).toISOString();
 
 // rows only signed-in editors can read
-const PRIVATE = ["messages", "content_history", "page_views", "visit_sources", "missed_pages", "push_subscriptions", "fanart_submissions", "game_photo_submissions", "link_checks", "video_submissions"];
+const PRIVATE = ["messages", "content_history", "page_views", "visit_sources", "missed_pages", "push_subscriptions", "fanart_submissions", "game_photo_submissions", "link_checks", "video_submissions", "memorial_submissions"];
 // tables whose deletes land in Recently deleted (content_history), as the keep_history trigger does
 const HISTORY = ["animals", "goals", "goal_bars", "events", "collabs", "partners", "sniffari_programs", "foster_programs", "adventures", "videos", "places",
-  "page_photos", "page_sections", "help_resources", "articles", "fanart", "supporters", "messages", "game_situations", "match_pairs", "game_questions", "game_art", "game_scenarios", "checked_by"];
+  "page_photos", "page_sections", "help_resources", "articles", "fanart", "supporters", "messages", "game_situations", "match_pairs", "game_questions", "game_art", "game_scenarios", "checked_by", "memorials", "memorial_links"];
 
 // A made-up world: a shelter, the horse sanctuary, a rescue that hasn't said yes yet, animals in every state, and
 // something with script in it nearly everywhere, which must only ever show as text.
@@ -135,6 +135,31 @@ export function seed() {
       { id: "vs1", video_url: "https://example.org/watch?v=snow", made_by: "My cousin" + XSS, credit: "Sam" + XSS, note: "Her first snow. The good part is at 0:45 " + XSS, email: "sam@example.com", own_or_ok: true, react_ok: true, handled: false, handled_at: null, created_at: iso(Date.now() - 1800e3), notified_at: null },
       { id: "vs2", video_url: "javascript:alert(1)", made_by: null, credit: null, note: null, email: "old@example.com", own_or_ok: true, react_ok: true, handled: true, handled_at: "2026-11-01T15:00:00Z", created_at: "2026-10-30T15:00:00Z", notified_at: null },
     ],
+    // A Place for the Lost (supabase/migrations/20261224_place_for_the_lost.sql): two of ours, two on the wall, one
+    // hidden and one with a photo link that must never load; words for them in every state; links and a book.
+    memorials: [
+      { id: "11111111-1111-4111-8111-111111111111", name: "Old Blue" + XSS, story: "He waited at the shelter for a long time.\n\nWe miss him every day." + XSS, photo_url: "assets/photos/dog-tyce.jpg", photo_alt: "Old Blue asleep in the sun", w: 800, h: 600, ours: true, published: true, publish_at: null, sort: 1, created_at: iso(Date.now() - 9 * 864e5) },
+      { id: "22222222-2222-4222-8222-222222222222", name: "Pickles", story: null, photo_url: "assets/photos/dog-tyce.jpg", photo_alt: null, w: 600, h: 800, ours: true, published: true, publish_at: null, sort: 2, created_at: iso(Date.now() - 8 * 864e5) },
+      { id: "33333333-3333-4333-8333-333333333333", name: "Mittens", story: "My first cat. She slept on my homework.", photo_url: "assets/photos/dog-tyce.jpg", photo_alt: null, w: 800, h: 800, ours: false, published: true, publish_at: null, sort: 100, created_at: iso(Date.now() - 2 * 864e5) },
+      { id: "44444444-4444-4444-8444-444444444444", name: "Biscuit Two", story: "A very good boy.", photo_url: "assets/photos/dog-tyce.jpg", photo_alt: null, w: null, h: null, ours: false, published: true, publish_at: null, sort: 100, created_at: iso(Date.now() - 864e5) },
+      { id: "55555555-5555-4555-8555-555555555555", name: "Hidden Hope", story: "Not yet.", photo_url: "assets/photos/dog-tyce.jpg", photo_alt: null, w: null, h: null, ours: false, published: false, publish_at: null, sort: 100, created_at: iso(Date.now()) },
+      { id: "66666666-6666-4666-8666-666666666666", name: "Bad Link", story: "x", photo_url: "javascript:alert(1)", photo_alt: null, w: null, h: null, ours: false, published: true, publish_at: null, sort: 100, created_at: iso(Date.now()) },
+    ],
+    memorial_comments: [
+      { id: "mc1", memorial_id: "11111111-1111-4111-8111-111111111111", name: "Jess" + XSS, body: "Run free, sweet boy." + XSS, approved: true, approved_at: iso(Date.now() - 864e5), held: false, created_at: iso(Date.now() - 2 * 864e5) },
+      { id: "mc2", memorial_id: "11111111-1111-4111-8111-111111111111", name: null, body: "Waiting for a look", approved: false, approved_at: null, held: false, created_at: iso(Date.now() - 3600e3) },
+      { id: "mc3", memorial_id: "33333333-3333-4333-8333-333333333333", name: "Kim", body: "On hold for now", approved: false, approved_at: null, held: true, created_at: iso(Date.now() - 7200e3) },
+      { id: "mc4", memorial_id: "55555555-5555-4555-8555-555555555555", name: null, body: "For a hidden one", approved: true, approved_at: iso(Date.now()), held: false, created_at: iso(Date.now()) },
+    ],
+    memorial_links: [
+      { id: "ml1", kind: "grief", title: "Pet Loss Support Helpline" + XSS, by: "A vet school", url: "https://example.org/helpline", phone: "508-555-0100", note: "Monday to Thursday evenings" + XSS, photo_url: null, photo_alt: null, published: true, publish_at: null, sort: 10, created_at: iso(Date.now()) },
+      { id: "ml2", kind: "grief", title: "Hidden helpline", by: null, url: "https://example.org/hidden", phone: null, note: null, photo_url: null, photo_alt: null, published: false, publish_at: null, sort: 20, created_at: iso(Date.now()) },
+      { id: "ml3", kind: "book", title: "The Goodbye Book" + XSS, by: "A. Author", url: "javascript:alert(1)", phone: null, note: "For little ones", photo_url: null, photo_alt: null, published: true, publish_at: null, sort: 10, created_at: iso(Date.now()) },
+    ],
+    memorial_submissions: [
+      { id: "ms1", image_path: "ms1.jpg", w: 64, h: 48, name: "Rusty" + XSS, story: "He loved the beach.\nEvery single day." + XSS, email: "rusty@example.com", held: false, created_at: iso(Date.now() - 3600e3), notified_at: null },
+      { id: "ms2", image_path: "ms2.jpg", w: 64, h: 48, name: "Bean", story: "Sent with no email.", email: null, held: true, created_at: iso(Date.now() - 7200e3), notified_at: null },
+    ],
     messages: [
       { id: "m1", topic: "help", name: "Pat" + XSS, email: "pat@example.com", body: "Line one\nLine two " + XSS, details: { want: ["features", XSS], link: "https://example.org/x" }, page: "/help/", handled: false, created_at: iso(Date.now()) },
       { id: "m2", topic: "partner", name: null, email: "director@example.org", body: null, details: {}, page: "/partner/", handled: true, created_at: "2026-10-01T15:00:00Z" },
@@ -192,7 +217,8 @@ function ordered(rows, order) {
 // lasts, in seconds. opts.submitReply / opts.fanartReply: {status, body} the forms' functions answer with instead.
 export function fakeSupabase(opts = {}) {
   const D = seed(), log = [], tokens = new Set(), refresh = new Map(), files = {}, inbox = { "f1.jpg": fs.readFileSync(fixture("small.jpg")) };
-  const inboxes = { "fanart-inbox": inbox, "game-photo-inbox": { "g1.jpg": fs.readFileSync(fixture("small.jpg")) } };
+  const inboxes = { "fanart-inbox": inbox, "game-photo-inbox": { "g1.jpg": fs.readFileSync(fixture("small.jpg")) },
+    "memorial-inbox": { "ms1.jpg": fs.readFileSync(fixture("small.jpg")), "ms2.jpg": fs.readFileSync(fixture("small.jpg")) } };
   // the parts of a form a page sent as multipart/form-data: its fields, and the image
   const multipart = req => {
     const buf = req.postDataBuffer() || Buffer.alloc(0), ct = req.headers()["content-type"] || "", fields = {};
@@ -214,6 +240,7 @@ export function fakeSupabase(opts = {}) {
     if (r.published === false || (r.publish_at && new Date(r.publish_at) > Date.now())) return false;
     if (table === "partners") return r.feature_ok !== false;
     if (table === "goals" || table === "events") return partnerOk(r.partner_id);
+    if (table === "memorial_comments") { const mm = D.memorials.find(x => x.id === r.memorial_id); return !!r.approved && !!mm && visible("memorials", mm); }
     if (table === "animals") return r.people_ok !== false && (r.status !== "looking" || (r.checked_on && r.checked_on >= ago(28))) && (!r.partner_id || partnerOk(r.partner_id));
     return true;
   };
@@ -293,13 +320,13 @@ export function fakeSupabase(opts = {}) {
         return buf ? route.fulfill({ status: 200, contentType: "image/jpeg", body: buf, headers: cors }) : json(404, {});
       }
       // ---------- the fan art inbox (private) ----------
-      const inboxGet = u.pathname.match(/^\/storage\/v1\/object\/authenticated\/(fanart-inbox|game-photo-inbox)\/(.+)$/);
+      const inboxGet = u.pathname.match(/^\/storage\/v1\/object\/authenticated\/(fanart-inbox|game-photo-inbox|memorial-inbox)\/(.+)$/);
       if (inboxGet && m === "GET") {
         if (!signedIn) return json(401, {});
         const buf = inboxes[inboxGet[1]][decodeURIComponent(inboxGet[2])];
         return buf ? route.fulfill({ status: 200, contentType: "image/jpeg", body: buf, headers: cors }) : json(404, {});
       }
-      const inboxDel = u.pathname.match(/^\/storage\/v1\/object\/(fanart-inbox|game-photo-inbox)$/);
+      const inboxDel = u.pathname.match(/^\/storage\/v1\/object\/(fanart-inbox|game-photo-inbox|memorial-inbox)$/);
       if (inboxDel && m === "DELETE") {
         if (!admin) return json(401, {});
         const gone = (body() || {}).prefixes || [];
@@ -326,6 +353,20 @@ export function fakeSupabase(opts = {}) {
         const path = `g${D.game_photo_submissions.length + 10}.jpg`;
         inboxes["game-photo-inbox"][path] = image;
         D.game_photo_submissions.push({ id: "gp" + (D.game_photo_submissions.length + 10), image_path: path, w: Number(fields.w), h: Number(fields.h), pair_id: pair?.id || null, pair_title: pair?.title || null, note: fields.note || null, credit: fields.credit || null, email: fields.email, created_at: new Date().toISOString(), notified_at: null });
+        return json(200, { ok: true });
+      }
+      if (u.pathname === "/functions/v1/submit-memorial") { // the same checks as the real one
+        const { fields, image, about } = multipart(req);
+        log.push({ memorial: fields, image: about });
+        if (opts.memorialReply) return json(opts.memorialReply.status, opts.memorialReply.body);
+        if (fields.website) return json(200, { ok: true });
+        if (fields.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(fields.email)) return json(400, { error: "email" });
+        if (!fields.name || !fields.story) return json(400, { error: "fields" });
+        if (fields.ok !== "yes" || fields.age !== "yes") return json(400, { error: "boxes" });
+        if (!image || !about.jpeg) return json(400, { error: "image" });
+        const path = `ms${D.memorial_submissions.length + 10}.jpg`;
+        inboxes["memorial-inbox"][path] = image;
+        D.memorial_submissions.push({ id: "ms" + (D.memorial_submissions.length + 10), image_path: path, w: Number(fields.w), h: Number(fields.h), name: fields.name, story: fields.story, email: fields.email || null, held: false, created_at: new Date().toISOString(), notified_at: null });
         return json(200, { ok: true });
       }
       if (u.pathname === "/functions/v1/submit-fanart") {
@@ -367,6 +408,19 @@ export function fakeSupabase(opts = {}) {
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(b.p_email || "")) return no("bad email");
         if (!b.p_own_or_ok || !b.p_react_ok) return no("needs ok");
         D.video_submissions.push({ id: "vs" + (D.video_submissions.length + 10), video_url: url, email: b.p_email, made_by: b.p_made_by, credit: b.p_credit, note: b.p_note, own_or_ok: true, react_ok: true, handled: false, handled_at: null, created_at: new Date().toISOString(), notified_at: null });
+        return empty();
+      }
+      if (table === "rpc/submit_memorial_comment") { // the same checks as the real one
+        const b = body() || {};
+        log.push({ lostword: b });
+        if (opts.lostWordReply) return json(opts.lostWordReply.status, opts.lostWordReply.body);
+        const no = message => json(400, { code: "P0001", message });
+        const mm = D.memorials.find(x => x.id === b.p_memorial);
+        if (!mm || !visible("memorials", mm)) return no("not found");
+        const words = String(b.p_body || "").trim();
+        if (!words || words.length > 1000) return no("bad words");
+        if (String(b.p_name || "").trim().length > 60) return no("too long");
+        D.memorial_comments.push({ id: "mc" + (D.memorial_comments.length + 10), memorial_id: mm.id, name: b.p_name || null, body: words, approved: false, approved_at: null, held: false, created_at: new Date().toISOString() });
         return empty();
       }
       if (table === "rpc/is_admin") return json(200, admin);
